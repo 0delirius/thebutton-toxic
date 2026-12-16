@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v2.1                               ║
+    ║   TOXIC · v2.1.2                             ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ║   + Fly module (FLY GUI V3 by XNEO)          ║
@@ -19,7 +19,7 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v2.1"
+local VERSION = "v2.1.2"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -77,7 +77,7 @@ local S = {
     booted = false,
     activeTab = "Main",
     fps = 0, ping = nil,
-    dragging = { fb = false, panel = false, fly = false },
+    dragging = { fb = false, panel = false, fly = false, flyMini = false },
     tabWidgets = {},
     options = {},
     activeFeatures = {},
@@ -491,7 +491,6 @@ do
         return f
     end
 
-    -- ── Ícone do Fly (asa estilizada) ──
     function Icons.fly(parent, size, color)
         local f = base(parent, size)
         local body = Instance.new("Frame")
@@ -1273,7 +1272,7 @@ local CARD_H = 86
 local CARD_GAP = 14
 local GRID_PAD = 20
 
-local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
+local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn, extraBtnLabel, extraBtnCb)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(0, w, 0, CARD_H)
     row.Position = UDim2.new(0, x, 0, y)
@@ -1531,10 +1530,6 @@ local function makeTabProxy(tabName)
             icon = iconFn,
         })
         return { OnChanged = function() end }
-    end
-
-    proxy.AddParagraph = function(self, opts)
-        return {}
     end
 
     return proxy
@@ -2201,349 +2196,103 @@ end)
 
 -- ════════════════════════════════════════════════════════════════
 --  FLY MODULE · backend original (FLY GUI V3 by XNEO)
---  + UI padronizada TOXIC (janela flutuante)
+--  + UI padronizada TOXIC compacta (v2.1.2)
 -- ════════════════════════════════════════════════════════════════
 
--- ─── Estado original do Fly (intocado) ───────────────────────────
 speeds = 1
 nowe = false
 
 local speaker = Players.LocalPlayer
-local flyChar = plr.Character
-local flyHum  = flyChar and flyChar:FindFirstChildWhichIsA("Humanoid")
 
--- ─── Config refs da janela Fly ───────────────────────────────────
-local flyPanel = nil
-local flySpeedLabel = nil
-local flyPanelOpen = false
+-- ═══════════════ FLY PANEL (UI compacta TOXIC) ═══════════════
+local flyPanel       = nil
+local flyMini        = nil
+local flySpeedLabel  = nil
+local flyOpenState   = false   -- janela expandida visível
+local flyMinimized   = false   -- pílula minimizada visível
+local flyUIHidden    = false   -- fechado totalmente (fly segue ativo)
 
--- ─── Build da janela Fly (padrão TOXIC) ──────────────────────────
-local function buildFlyPanel()
-    if flyPanel then return flyPanel end
+local FLY_W = 200
+local FLY_H = 170
+local FLY_MINI_W = 96
+local FLY_MINI_H = 32
 
-    local f = Instance.new("Frame")
-    f.Name = "FlyPanel"
-    f.Size = UDim2.new(0, 220, 0, 230)
-    f.AnchorPoint = Vector2.new(0, 0)
-    f.Position = UDim2.new(0.5, 320, 0.5, -115)
-    f.BackgroundColor3 = T.panel
-    f.BorderSizePixel = 0
-    f.Visible = false
-    f.ZIndex = 25
-    f.Active = true
-    f.Parent = gui
-    corner(f, 16)
-    stroke(f, T.accent, 1.5, 0.3)
-    gradient(f, T.panelHi, T.panel, 90)
-
-    -- header
-    local header = Instance.new("Frame")
-    header.Size = UDim2.new(1, 0, 0, 44)
-    header.BackgroundTransparency = 1
-    header.Active = true
-    header.ZIndex = 26
-    header.Parent = f
-
-    local dot = mkDot(header, 8, T.accent)
-    dot.Position = UDim2.new(0, 14, 0.5, -4)
-    dot.ZIndex = 27
-    stroke(dot, T.accentLt, 2, 0.4)
-    task.spawn(function()
-        while dot.Parent do
-            tween(dot, TWEEN_LOOP, { BackgroundTransparency = 0.45 })
-            task.wait(2.4)
-            if not dot.Parent then break end
-            tween(dot, TWEEN_LOOP, { BackgroundTransparency = 0 })
-            task.wait(2.4)
+-- ─── Handlers de + / − (intocados do XNEO) ───────────────────────
+local function flyPlusHandler()
+    speeds = speeds + 1
+    if nowe == true then
+        tpwalking = false
+        for i = 1, speeds do
+            spawn(function()
+                local hb = game:GetService("RunService").Heartbeat
+                tpwalking = true
+                local chr = game.Players.LocalPlayer.Character
+                local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+                while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+                    if hum.MoveDirection.Magnitude > 0 then
+                        chr:TranslateBy(hum.MoveDirection)
+                    end
+                end
+            end)
         end
-    end)
-
-    local title = mkLabel(header, "FLY", 30, 8, 100, 18, 13, T.text, true)
-    title.ZIndex = 27
-    local subtitle = mkLabel(header, "active", 30, 24, 100, 12, 9, T.accentLt, false)
-    subtitle.ZIndex = 27
-
-    local closeFly = Instance.new("TextButton")
-    closeFly.Size = UDim2.new(0, 26, 0, 26)
-    closeFly.AnchorPoint = Vector2.new(1, 0.5)
-    closeFly.Position = UDim2.new(1, -12, 0.5, 0)
-    closeFly.BackgroundTransparency = 1
-    closeFly.Text = ""
-    closeFly.AutoButtonColor = false
-    closeFly.Active = true
-    closeFly.ZIndex = 27
-    closeFly.Parent = header
-    corner(closeFly, 13)
-    local closeFlyIcon = Icons.x(closeFly, 11, T.sub)
-    closeFlyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-    closeFlyIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-    closeFlyIcon.ZIndex = 28
-    closeFly.MouseEnter:Connect(function()
-        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.elem })
-        for _, ch in ipairs(closeFlyIcon:GetChildren()) do
-            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.err }) end
-        end
-    end)
-    closeFly.MouseLeave:Connect(function()
-        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.panelHi })
-        for _, ch in ipairs(closeFlyIcon:GetChildren()) do
-            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
-        end
-    end)
-    closeFly.MouseButton1Click:Connect(function()
-        -- fecha só a janela (mantém fly ativo)
-        flyPanelOpen = false
-        tween(f, TWEEN_FAST, { BackgroundTransparency = 1 }).Completed:Connect(function()
-            f.Visible = false
-            f.BackgroundTransparency = 0
-        end)
-    end)
-    pressScale(closeFly, 3)
-
-    local hdrLine = Instance.new("Frame")
-    hdrLine.Size = UDim2.new(1, -28, 0, 1)
-    hdrLine.Position = UDim2.new(0, 14, 0, 44)
-    hdrLine.BackgroundColor3 = T.border
-    hdrLine.BorderSizePixel = 0
-    hdrLine.ZIndex = 26
-    hdrLine.Parent = f
-    gradient(hdrLine, T.accent, T.border, 0)
-
-    -- Row: speed
-    local speedRow = Instance.new("Frame")
-    speedRow.Size = UDim2.new(1, -28, 0, 70)
-    speedRow.Position = UDim2.new(0, 14, 0, 54)
-    speedRow.BackgroundColor3 = T.elem
-    speedRow.BorderSizePixel = 0
-    speedRow.ZIndex = 26
-    speedRow.Parent = f
-    corner(speedRow, 12)
-    stroke(speedRow, T.border, 1)
-
-    local speedLbl = mkLabel(speedRow, "speed", 12, 8, 80, 14, 10, T.sub, false)
-    speedLbl.ZIndex = 27
-
-    local function mkSmallBtn(parent, x, label, onClick)
-        local b = Instance.new("TextButton")
-        b.Size = UDim2.new(0, 36, 0, 36)
-        b.Position = UDim2.new(0, x, 0.5, 6)
-        b.BackgroundColor3 = T.input
-        b.Text = ""
-        b.AutoButtonColor = false
-        b.Active = true
-        b.ZIndex = 27
-        b.Parent = parent
-        corner(b, 10)
-        local bs = stroke(b, T.border, 1)
-        local icon = Instance.new("TextLabel")
-        icon.Size = UDim2.new(1, 0, 1, 0)
-        icon.BackgroundTransparency = 1
-        icon.Text = label
-        icon.TextColor3 = T.accentLt
-        icon.Font = T.fontBold
-        icon.TextSize = 18
-        icon.ZIndex = 28
-        icon.Parent = b
-        b.MouseEnter:Connect(function()
-            tween(b, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
-            tween(bs, TWEEN_FAST, { Color = T.accentDk })
-        end)
-        b.MouseLeave:Connect(function()
-            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
-            tween(bs, TWEEN_FAST, { Color = T.border })
-        end)
-        pressScale(b, 3)
-        b.MouseButton1Click:Connect(onClick)
-        return b
     end
-
-    local minusBtn = mkSmallBtn(speedRow, 12, "−", function()
-        flyMineHandler()
-        if flySpeedLabel then
-            flySpeedLabel.Text = tostring(speeds)
-            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 22 })
-            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 18 }) end)
-        end
-        if activeFeatures.Fly and speeds == 1 then
-            showToast("speed = 1 (min)", true)
-        end
-    end)
-    minusBtn.Position = UDim2.new(0, 12, 0, 26)
-
-    flySpeedLabel = Instance.new("TextLabel")
-    flySpeedLabel.Size = UDim2.new(1, -96, 0, 30)
-    flySpeedLabel.Position = UDim2.new(0, 52, 0, 28)
-    flySpeedLabel.BackgroundColor3 = T.input
-    flySpeedLabel.BorderSizePixel = 0
-    flySpeedLabel.Text = tostring(speeds)
-    flySpeedLabel.TextColor3 = T.text
-    flySpeedLabel.Font = T.fontBold
-    flySpeedLabel.TextSize = 18
-    flySpeedLabel.ZIndex = 27
-    flySpeedLabel.Parent = speedRow
-    corner(flySpeedLabel, 8)
-    stroke(flySpeedLabel, T.border, 1)
-
-    local plusBtn = mkSmallBtn(speedRow, 166, "+", function()
-        flyPlusHandler()
-        if flySpeedLabel then
-            flySpeedLabel.Text = tostring(speeds)
-            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 22 })
-            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 18 }) end
-            )
-        end
-    end)
-    plusBtn.Position = UDim2.new(0, 166, 0, 26)
-
-    -- Row: altitude
-    local altRow = Instance.new("Frame")
-    altRow.Size = UDim2.new(1, -28, 0, 70)
-    altRow.Position = UDim2.new(0, 14, 0, 134)
-    altRow.BackgroundColor3 = T.elem
-    altRow.BorderSizePixel = 0
-    altRow.ZIndex = 26
-    altRow.Parent = f
-    corner(altRow, 12)
-    stroke(altRow, T.border, 1)
-
-    local altLbl = mkLabel(altRow, "altitude", 12, 8, 80, 14, 10, T.sub, false)
-    altLbl.ZIndex = 27
-
-    local function mkAltBtn(x, label, holdStart, holdStop)
-        local b = Instance.new("TextButton")
-        b.Size = UDim2.new(0, 80, 0, 36)
-        b.Position = UDim2.new(0, x, 0, 26)
-        b.BackgroundColor3 = T.input
-        b.Text = ""
-        b.AutoButtonColor = false
-        b.Active = true
-        b.ZIndex = 27
-        b.Parent = altRow
-        corner(b, 10)
-        local bs = stroke(b, T.border, 1)
-        local icon = Instance.new("TextLabel")
-        icon.Size = UDim2.new(1, 0, 1, 0)
-        icon.BackgroundTransparency = 1
-        icon.Text = label
-        icon.TextColor3 = T.accentLt
-        icon.Font = T.fontBold
-        icon.TextSize = 15
-        icon.ZIndex = 28
-        icon.Parent = b
-
-        local held = false
-        local function start(input)
-            if input and input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
-            if held then return end
-            held = true
-            tween(b, TWEEN_FAST, { BackgroundColor3 = T.accent })
-            tween(bs, TWEEN_FAST, { Color = T.accentDk })
-            tween(icon, TWEEN_FAST, { TextColor3 = T.bg })
-            holdStart()
-        end
-        local function stop()
-            if not held then return end
-            held = false
-            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
-            tween(bs, TWEEN_FAST, { Color = T.border })
-            tween(icon, TWEEN_FAST, { TextColor3 = T.accentLt })
-            holdStop()
-        end
-        b.InputBegan:Connect(start)
-        b.InputEnded:Connect(stop)
-        b.MouseLeave:Connect(stop)
-        pressScale(b, 3)
-        return b
-    end
-
-    mkAltBtn(12, "↑ UP",
-        function() flyUpHoldStart() end,
-        function() flyUpHoldStop() end
-    )
-    mkAltBtn(128, "↓ DOWN",
-        function() flyDownHoldStart() end,
-        function() flyDownHoldStop() end
-    )
-
-    -- footer
-    local foot = mkLabel(f, "drag header to move", 14, 210, 200, 14, 8, T.subDim, false)
-    foot.ZIndex = 27
-    foot.TextXAlignment = Enum.TextXAlignment.Center
-    foot.Position = UDim2.new(0, 14, 0, 208)
-    foot.Size = UDim2.new(1, -28, 0, 14)
-
-    -- drag pelo header
-    header.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        S.dragging.fly = true
-        S.dragging.flyStart = input.Position
-        S.dragging.flyStartPos = f.Position
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then S.dragging.fly = false end
-        end)
-    end)
-
-    -- hover no frame (visual)
-    f.MouseEnter:Connect(function()
-        tween(f, TWEEN_FAST, { BackgroundColor3 = T.panelHi })
-    end)
-    f.MouseLeave:Connect(function()
-        tween(f, TWEEN_FAST, { BackgroundColor3 = T.panel })
-    end)
-
-    return f
 end
 
--- ─── Abrir/fechar janela Fly ─────────────────────────────────────
-local function openFlyPanel()
-    local f = buildFlyPanel()
-    if flyPanelOpen then return end
-    flyPanelOpen = true
-
-    -- posiciona: à direita do painel principal (desktop), abaixo (mobile)
-    local vp = S.vpSize
-    if vp.X >= 900 then
-        local pw = panel.Size.X.Offset
-        local ph = panel.Size.Y.Offset
-        local px = panel.Position.X.Offset
-        local py = panel.Position.Y.Offset
-        local fx = vp.X / 2 + px + pw / 2 + 16
-        local fy = vp.Y / 2 + py - 115
-        -- clamp
-        fx = math.clamp(fx, 16, vp.X - 220 - 16)
-        fy = math.clamp(fy, 16, vp.Y - 230 - 16)
-        f.Position = UDim2.new(0, fx, 0, fy)
+local function flyMineHandler()
+    if speeds == 1 then
+        return
     else
-        local vpY = vp.Y
-        f.Position = UDim2.new(0.5, 0, 0, vpY - 250)
+        speeds = speeds - 1
+        if nowe == true then
+            tpwalking = false
+            for i = 1, speeds do
+                spawn(function()
+                    local hb = game:GetService("RunService").Heartbeat
+                    tpwalking = true
+                    local chr = game.Players.LocalPlayer.Character
+                    local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+                    while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+                        if hum.MoveDirection.Magnitude > 0 then
+                            chr:TranslateBy(hum.MoveDirection)
+                        end
+                    end
+                end)
+            end
+        end
     end
-
-    if flySpeedLabel then flySpeedLabel.Text = tostring(speeds) end
-
-    f.Size = UDim2.new(0, 220 * 0.92, 0, 230 * 0.92)
-    f.BackgroundTransparency = 1
-    f.Visible = true
-    tween(f, TWEEN_POP, { Size = UDim2.new(0, 220, 0, 230), BackgroundTransparency = 0 })
 end
 
-local function closeFlyPanel()
-    if not flyPanel or not flyPanelOpen then return end
-    flyPanelOpen = false
-    local t = tween(flyPanel, TWEEN_FAST, {
-        Size = UDim2.new(0, 220 * 0.9, 0, 230 * 0.9),
-        BackgroundTransparency = 1,
-    })
-    t.Completed:Connect(function()
-        if not flyPanelOpen then
-            flyPanel.Visible = false
-            flyPanel.BackgroundTransparency = 0
+-- ─── Handlers de UP/DOWN (intocados do XNEO) ─────────────────────
+local flyUpConn, flyDownConn
+
+local function flyUpHoldStart()
+    flyUpConn = true
+    task.spawn(function()
+        while flyUpConn do
+            task.wait()
+            local c = plr.Character
+            if c and c:FindFirstChild("HumanoidRootPart") then
+                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,1,0)
+            end
         end
     end)
 end
+local function flyUpHoldStop()   flyUpConn = nil end
+local function flyDownHoldStart()
+    flyDownConn = true
+    task.spawn(function()
+        while flyDownConn do
+            task.wait()
+            local c = plr.Character
+            if c and c:FindFirstChild("HumanoidRootPart") then
+                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,-1,0)
+            end
+        end
+    end)
+end
+local function flyDownHoldStop() flyDownConn = nil end
 
--- ─── Handler do TOGGLE (idêntico ao "onof" original) ─────────────
+-- ─── Toggle do voo (handler original intocado, exceto nada) ──────
 local function flyToggleHandler()
     if nowe == true then
         nowe = false
@@ -2627,17 +2376,12 @@ local function flyToggleHandler()
         end
         while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
             game:GetService("RunService").RenderStepped:Wait()
-
             if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
                 speed = speed+.5+(speed/maxspeed)
-                if speed > maxspeed then
-                    speed = maxspeed
-                end
+                if speed > maxspeed then speed = maxspeed end
             elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
                 speed = speed-1
-                if speed < 0 then
-                    speed = 0
-                end
+                if speed < 0 then speed = 0 end
             end
             if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
                 bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
@@ -2679,17 +2423,12 @@ local function flyToggleHandler()
         end
         while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
             wait()
-
             if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
                 speed = speed+.5+(speed/maxspeed)
-                if speed > maxspeed then
-                    speed = maxspeed
-                end
+                if speed > maxspeed then speed = maxspeed end
             elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
                 speed = speed-1
-                if speed < 0 then
-                    speed = 0
-                end
+                if speed < 0 then speed = 0 end
             end
             if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
                 bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
@@ -2712,111 +2451,476 @@ local function flyToggleHandler()
     end
 end
 
--- ─── Handlers de + / − (idêntico ao plus/mine original) ──────────
-function flyPlusHandler()
-    speeds = speeds + 1
-    if nowe == true then
-        tpwalking = false
-        for i = 1, speeds do
-            spawn(function()
-                local hb = game:GetService("RunService").Heartbeat
-                tpwalking = true
-                local chr = game.Players.LocalPlayer.Character
-                local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
-                while tpwalking and hb:Wait() and chr and hum and hum.Parent do
-                    if hum.MoveDirection.Magnitude > 0 then
-                        chr:TranslateBy(hum.MoveDirection)
-                    end
-                end
-            end)
+-- ═══════════════ FLY PANEL BUILD (compacto, padrão TOXIC) ═══════
+local function buildFlyPanel()
+    if flyPanel then return flyPanel end
+
+    -- ── Janela expandida ─────────────────────────────────────────
+    local f = Instance.new("Frame")
+    f.Name = "FlyPanel"
+    f.Size = UDim2.new(0, FLY_W, 0, FLY_H)
+    f.AnchorPoint = Vector2.new(0, 0)
+    f.Position = UDim2.new(0.5, 300, 0.5, -85)
+    f.BackgroundColor3 = T.panel
+    f.BorderSizePixel = 0
+    f.Visible = false
+    f.ZIndex = 40
+    f.Active = true
+    f.Parent = gui
+    corner(f, 14)
+    stroke(f, T.border, 1)
+    gradient(f, T.panelHi, T.panel, 90)
+
+    -- header compacto (26px) — mesma pegada do header do card
+    local header = Instance.new("Frame")
+    header.Size = UDim2.new(1, 0, 0, 26)
+    header.BackgroundTransparency = 1
+    header.Active = true
+    header.ZIndex = 41
+    header.Parent = f
+
+    local dot = mkDot(header, 6, T.accent)
+    dot.Position = UDim2.new(0, 10, 0.5, -3)
+    dot.ZIndex = 42
+    stroke(dot, T.accentLt, 2, 0.5)
+
+    local title = mkLabel(header, "FLY", 22, 0, 60, 26, 11, T.text, true)
+    title.ZIndex = 42
+
+    local statusTxt = mkLabel(header, "active", 50, 0, 60, 26, 9, T.accentLt, false)
+    statusTxt.ZIndex = 42
+
+    -- botão minimizar (−)
+    local minBtn = Instance.new("TextButton")
+    minBtn.Size = UDim2.new(0, 22, 0, 22)
+    minBtn.AnchorPoint = Vector2.new(1, 0.5)
+    minBtn.Position = UDim2.new(1, -32, 0.5, 0)
+    minBtn.BackgroundTransparency = 1
+    minBtn.Text = ""
+    minBtn.AutoButtonColor = false
+    minBtn.Active = true
+    minBtn.ZIndex = 42
+    minBtn.Parent = header
+    corner(minBtn, 6)
+    local minIcon = Instance.new("Frame")
+    minIcon.Size = UDim2.new(0, 8, 0, 1.5)
+    minIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    minIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    minIcon.BackgroundColor3 = T.sub
+    minIcon.BorderSizePixel = 0
+    minIcon.ZIndex = 43
+    minIcon.Parent = minBtn
+
+    -- botão fechar (×)
+    local closeFly = Instance.new("TextButton")
+    closeFly.Size = UDim2.new(0, 22, 0, 22)
+    closeFly.AnchorPoint = Vector2.new(1, 0.5)
+    closeFly.Position = UDim2.new(1, -8, 0.5, 0)
+    closeFly.BackgroundTransparency = 1
+    closeFly.Text = ""
+    closeFly.AutoButtonColor = false
+    closeFly.Active = true
+    closeFly.ZIndex = 42
+    closeFly.Parent = header
+    corner(closeFly, 6)
+    local closeIcon = Icons.x(closeFly, 9, T.sub)
+    closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    closeIcon.ZIndex = 43
+
+    minBtn.MouseEnter:Connect(function()
+        tween(minBtn, TWEEN_FAST, { BackgroundColor3 = T.elem })
+        tween(minIcon, TWEEN_FAST, { BackgroundColor3 = T.accentLt })
+    end)
+    minBtn.MouseLeave:Connect(function()
+        tween(minBtn, TWEEN_FAST, { BackgroundColor3 = T.panel })
+        tween(minIcon, TWEEN_FAST, { BackgroundColor3 = T.sub })
+    end)
+    closeFly.MouseEnter:Connect(function()
+        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.elem })
+        for _, ch in ipairs(closeIcon:GetChildren()) do
+            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.err }) end
+        end
+    end)
+    closeFly.MouseLeave:Connect(function()
+        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.panel })
+        for _, ch in ipairs(closeIcon:GetChildren()) do
+            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
+        end
+    end)
+
+    local headerLine = Instance.new("Frame")
+    headerLine.Size = UDim2.new(1, -20, 0, 1)
+    headerLine.Position = UDim2.new(0, 10, 0, 26)
+    headerLine.BackgroundColor3 = T.border
+    headerLine.BorderSizePixel = 0
+    headerLine.ZIndex = 41
+    headerLine.Parent = f
+    gradient(headerLine, T.accent, T.border, 0)
+
+    -- ── Row Speed (padrão de card interno TOXIC) ─────────────────
+    local speedRow = Instance.new("Frame")
+    speedRow.Size = UDim2.new(1, -20, 0, 52)
+    speedRow.Position = UDim2.new(0, 10, 0, 34)
+    speedRow.BackgroundColor3 = T.elem
+    speedRow.BorderSizePixel = 0
+    speedRow.ZIndex = 41
+    speedRow.Parent = f
+    corner(speedRow, 10)
+    stroke(speedRow, T.border, 1)
+
+    -- barra accent lateral (mesma dos cards)
+    local acc1 = Instance.new("Frame")
+    acc1.Size = UDim2.new(0, 2, 1, -8)
+    acc1.Position = UDim2.new(0, 0, 0, 4)
+    acc1.BackgroundColor3 = T.accent
+    acc1.BorderSizePixel = 0
+    acc1.ZIndex = 42
+    acc1.Parent = speedRow
+    gradient(acc1, T.accentLt, T.accent, 90)
+
+    local speedLbl = mkLabel(speedRow, "speed", 12, 5, 80, 12, 9, T.sub, false)
+    speedLbl.ZIndex = 42
+
+    -- botão − (32×32 touch-friendly)
+    local function mkStepBtn(parent, x, txt, onClick)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(0, 32, 0, 32)
+        b.Position = UDim2.new(0, x, 0, 16)
+        b.BackgroundColor3 = T.input
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.Active = true
+        b.ZIndex = 42
+        b.Parent = parent
+        corner(b, 8)
+        local bs = stroke(b, T.border, 1)
+        local ic = Instance.new("TextLabel")
+        ic.Size = UDim2.new(1, 0, 1, 0)
+        ic.BackgroundTransparency = 1
+        ic.Text = txt
+        ic.TextColor3 = T.accentLt
+        ic.Font = T.fontBold
+        ic.TextSize = 16
+        ic.ZIndex = 43
+        ic.Parent = b
+        b.MouseEnter:Connect(function()
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
+            tween(bs, TWEEN_FAST, { Color = T.accentDk })
+        end)
+        b.MouseLeave:Connect(function()
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
+            tween(bs, TWEEN_FAST, { Color = T.border })
+        end)
+        pressScale(b, 2)
+        b.MouseButton1Click:Connect(onClick)
+        return b
+    end
+
+    local minusBtn = mkStepBtn(speedRow, 12, "−", function()
+        flyMineHandler()
+        if flySpeedLabel then
+            flySpeedLabel.Text = tostring(speeds)
+            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 18 })
+            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 14 }) end)
+        end
+        if speeds == 1 then showToast("speed = 1 (min)", true) end
+    end)
+
+    flySpeedLabel = Instance.new("TextLabel")
+    flySpeedLabel.Size = UDim2.new(1, -108, 0, 28)
+    flySpeedLabel.Position = UDim2.new(0, 50, 0, 18)
+    flySpeedLabel.BackgroundColor3 = T.input
+    flySpeedLabel.BorderSizePixel = 0
+    flySpeedLabel.Text = tostring(speeds)
+    flySpeedLabel.TextColor3 = T.text
+    flySpeedLabel.Font = T.fontBold
+    flySpeedLabel.TextSize = 14
+    flySpeedLabel.ZIndex = 42
+    flySpeedLabel.Parent = speedRow
+    corner(flySpeedLabel, 8)
+    stroke(flySpeedLabel, T.border, 1)
+
+    local plusBtn = mkStepBtn(speedRow, FLY_W - 10 - 10 - 32, "+", function()
+        flyPlusHandler()
+        if flySpeedLabel then
+            flySpeedLabel.Text = tostring(speeds)
+            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 18 })
+            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 14 }) end)
+        end
+    end)
+
+    -- ── Row Altitude ─────────────────────────────────────────────
+    local altRow = Instance.new("Frame")
+    altRow.Size = UDim2.new(1, -20, 0, 52)
+    altRow.Position = UDim2.new(0, 10, 0, 94)
+    altRow.BackgroundColor3 = T.elem
+    altRow.BorderSizePixel = 0
+    altRow.ZIndex = 41
+    altRow.Parent = f
+    corner(altRow, 10)
+    stroke(altRow, T.border, 1)
+
+    local acc2 = Instance.new("Frame")
+    acc2.Size = UDim2.new(0, 2, 1, -8)
+    acc2.Position = UDim2.new(0, 0, 0, 4)
+    acc2.BackgroundColor3 = T.accent
+    acc2.BorderSizePixel = 0
+    acc2.ZIndex = 42
+    acc2.Parent = altRow
+    gradient(acc2, T.accentLt, T.accent, 90)
+
+    local altLbl = mkLabel(altRow, "altitude", 12, 5, 80, 12, 9, T.sub, false)
+    altLbl.ZIndex = 42
+
+    local function mkHoldBtn(x, txt, holdStart, holdStop)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(0.5, -14, 0, 30)
+        b.Position = UDim2.new(0, x, 0, 17)
+        b.BackgroundColor3 = T.input
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.Active = true
+        b.ZIndex = 42
+        b.Parent = altRow
+        corner(b, 8)
+        local bs = stroke(b, T.border, 1)
+        local ic = Instance.new("TextLabel")
+        ic.Size = UDim2.new(1, 0, 1, 0)
+        ic.BackgroundTransparency = 1
+        ic.Text = txt
+        ic.TextColor3 = T.accentLt
+        ic.Font = T.fontBold
+        ic.TextSize = 11
+        ic.ZIndex = 43
+        ic.Parent = b
+        local held = false
+        b.InputBegan:Connect(function(input)
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+            if held then return end
+            held = true
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.accent })
+            tween(bs, TWEEN_FAST, { Color = T.accentDk })
+            tween(ic, TWEEN_FAST, { TextColor3 = T.bg })
+            holdStart()
+        end)
+        local function stop()
+            if not held then return end
+            held = false
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
+            tween(bs, TWEEN_FAST, { Color = T.border })
+            tween(ic, TWEEN_FAST, { TextColor3 = T.accentLt })
+            holdStop()
+        end
+        b.InputEnded:Connect(stop)
+        b.MouseLeave:Connect(stop)
+        return b
+    end
+
+    mkHoldBtn(8, "↑ UP",   flyUpHoldStart,   flyUpHoldStop)
+    mkHoldBtn(-1, "↓ DOWN", flyDownHoldStart, flyDownHoldStop)
+    -- reposiciona o botão DOWN (o cálculo acima usa 0.5,-14)
+    -- fixo: lado direito
+    for _, ch in ipairs(altRow:GetChildren()) do
+        if ch:IsA("TextButton") and ch ~= nil then
+            if ch:FindFirstChildWhichIsA("TextLabel") and ch:FindFirstChildWhichIsA("TextLabel").Text == "↓ DOWN" then
+                ch.Position = UDim2.new(0.5, 6, 0, 17)
+            end
         end
     end
+
+    -- ── footer ───────────────────────────────────────────────────
+    local foot = mkLabel(f, "drag header · move", 0, FLY_H - 18, FLY_W, 12, 8, T.subDim, false)
+    foot.ZIndex = 42
+    foot.TextXAlignment = Enum.TextXAlignment.Center
+    foot.Position = UDim2.new(0, 0, 1, -16)
+    foot.Size = UDim2.new(1, 0, 0, 12)
+
+    -- ── drag pelo header ─────────────────────────────────────────
+    header.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        S.dragging.fly = true
+        S.dragging.flyStart = input.Position
+        S.dragging.flyStartPos = f.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then S.dragging.fly = false end
+        end)
+    end)
+
+    -- ── botão minimizar ──────────────────────────────────────────
+    minBtn.MouseButton1Click:Connect(function()
+        flyOpenState = false
+        flyMinimized = true
+        flyUIHidden  = false
+        f.Visible = false
+        -- preserva posição atual na mini
+        local curPos = f.Position
+        if flyMini then
+            flyMini.Position = curPos
+            flyMini.Visible = true
+            flyMini.Size = UDim2.new(0, FLY_MINI_W * 0.9, 0, FLY_MINI_H * 0.9)
+            flyMini.BackgroundTransparency = 1
+            tween(flyMini, TWEEN_POP, { Size = UDim2.new(0, FLY_MINI_W, 0, FLY_MINI_H), BackgroundTransparency = 0 })
+        end
+    end)
+
+    -- ── botão fechar janela (mantém fly ativo) ───────────────────
+    closeFly.MouseButton1Click:Connect(function()
+        flyOpenState = false
+        flyMinimized = false
+        flyUIHidden  = true
+        f.Visible = false
+        if flyMini then flyMini.Visible = false end
+        showToast("fly · panel closed (still active)", false)
+    end)
+
+    -- ── PÍLULA MINIMIZADA ────────────────────────────────────────
+    local mini = Instance.new("Frame")
+    mini.Name = "FlyMini"
+    mini.Size = UDim2.new(0, FLY_MINI_W, 0, FLY_MINI_H)
+    mini.AnchorPoint = Vector2.new(0, 0)
+    mini.Position = UDim2.new(0.5, 300, 0.5, -16)
+    mini.BackgroundColor3 = T.elem
+    mini.BorderSizePixel = 0
+    mini.Visible = false
+    mini.Active = true
+    mini.ZIndex = 40
+    mini.Parent = gui
+    corner(mini, FLY_MINI_H / 2)
+    stroke(mini, T.accentDk, 1, 0.4)
+    gradient(mini, T.panelHi, T.panel, 90)
+
+    local miniDot = mkDot(mini, 6, T.accent)
+    miniDot.Position = UDim2.new(0, 10, 0.5, -3)
+    miniDot.ZIndex = 41
+    stroke(miniDot, T.accentLt, 2, 0.5)
+
+    local miniLbl = mkLabel(mini, "FLY", 22, 0, 40, FLY_MINI_H, 10, T.text, true)
+    miniLbl.ZIndex = 41
+
+    local miniExpand = Instance.new("TextButton")
+    miniExpand.Size = UDim2.new(0, 20, 0, 20)
+    miniExpand.AnchorPoint = Vector2.new(1, 0.5)
+    miniExpand.Position = UDim2.new(1, -6, 0.5, 0)
+    miniExpand.BackgroundColor3 = T.input
+    miniExpand.Text = "+"
+    miniExpand.TextColor3 = T.accentLt
+    miniExpand.Font = T.fontBold
+    miniExpand.TextSize = 14
+    miniExpand.AutoButtonColor = false
+    miniExpand.Active = true
+    miniExpand.ZIndex = 42
+    miniExpand.Parent = mini
+    corner(miniExpand, 6)
+    stroke(miniExpand, T.border, 1)
+
+    miniExpand.MouseEnter:Connect(function()
+        tween(miniExpand, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
+    end)
+    miniExpand.MouseLeave:Connect(function()
+        tween(miniExpand, TWEEN_FAST, { BackgroundColor3 = T.input })
+    end)
+    miniExpand.MouseButton1Click:Connect(function()
+        if not nowe then return end
+        flyMinimized = false
+        flyOpenState = true
+        flyUIHidden  = false
+        mini.Visible = false
+        f.Position = mini.Position
+        f.Visible = true
+        f.Size = UDim2.new(0, FLY_W * 0.9, 0, FLY_H * 0.9)
+        f.BackgroundTransparency = 1
+        tween(f, TWEEN_POP, { Size = UDim2.new(0, FLY_W, 0, FLY_H), BackgroundTransparency = 0 })
+    end)
+
+    -- drag da mini
+    mini.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        -- não ativa drag se tocou no botão expandir
+        if miniExpand.AbsolutePosition and input.Position.X > miniExpand.AbsolutePosition.X then
+            return
+        end
+        S.dragging.flyMini = true
+        S.dragging.flyMiniStart = input.Position
+        S.dragging.flyMiniStartPos = mini.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then S.dragging.flyMini = false end
+        end)
+    end)
+
+    flyMini = mini
+    return f
 end
 
-function flyMineHandler()
-    if speeds == 1 then
-        return
+-- ─── Abrir / fechar / restaurar Fly panel ────────────────────────
+local function positionFlyPanel(f)
+    local vp = S.vpSize
+    if vp.X >= 900 then
+        local pw = panel.Size.X.Offset
+        local px = panel.Position.X.Offset
+        local py = panel.Position.Y.Offset
+        local fx = vp.X / 2 + px + pw / 2 + 16
+        local fy = vp.Y / 2 + py - FLY_H / 2
+        fx = math.clamp(fx, 16, vp.X - FLY_W - 16)
+        fy = math.clamp(fy, 16, vp.Y - FLY_H - 16)
+        f.Position = UDim2.new(0, fx, 0, fy)
     else
-        speeds = speeds - 1
-        if nowe == true then
-            tpwalking = false
-            for i = 1, speeds do
-                spawn(function()
-                    local hb = game:GetService("RunService").Heartbeat
-                    tpwalking = true
-                    local chr = game.Players.LocalPlayer.Character
-                    local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
-                    while tpwalking and hb:Wait() and chr and hum and hum.Parent do
-                        if hum.MoveDirection.Magnitude > 0 then
-                            chr:TranslateBy(hum.MoveDirection)
-                        end
-                    end
-                end)
-            end
-        end
+        f.Position = UDim2.new(0.5, -FLY_W / 2, 1, -FLY_H - 100)
     end
 end
 
--- ─── Handlers de UP/DOWN (idêntico ao "up"/"down" original) ──────
--- os handlers originais usam MouseButton1Down -> cria conexão MouseEnter
--- que loopa enquanto o cursor está sobre o botão. Preservado literal.
-local flyUpConn, flyDownConn
-
-function flyUpHoldStart()
-    if flyUpConn then flyUpConn:Disconnect() end
-    flyUpConn = task.spawn(function()
-        while flyUpConn do
-            wait()
-            local c = plr.Character
-            if c and c:FindFirstChild("HumanoidRootPart") then
-                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,1,0)
-            end
-        end
-    end)
+local function openFlyPanel()
+    if not nowe then return end
+    local f = buildFlyPanel()
+    flyUIHidden = false
+    flyMinimized = false
+    flyOpenState = true
+    if flyMini then flyMini.Visible = false end
+    positionFlyPanel(f)
+    if flySpeedLabel then flySpeedLabel.Text = tostring(speeds) end
+    f.Size = UDim2.new(0, FLY_W * 0.9, 0, FLY_H * 0.9)
+    f.BackgroundTransparency = 1
+    f.Visible = true
+    tween(f, TWEEN_POP, { Size = UDim2.new(0, FLY_W, 0, FLY_H), BackgroundTransparency = 0 })
 end
 
-function flyUpHoldStop()
-    if flyUpConn then
-        if typeof(flyUpConn) == "thread" then task.cancel(flyUpConn) end
-        flyUpConn = nil
-    end
+local function closeFlyPanel(hard)
+    if flyPanel then flyPanel.Visible = false end
+    if flyMini then flyMini.Visible = false end
+    flyOpenState = false
+    flyMinimized = false
+    flyUIHidden  = hard and true or false
 end
 
-function flyDownHoldStart()
-    if flyDownConn then flyDownConn:Disconnect() end
-    flyDownConn = task.spawn(function()
-        while flyDownConn do
-            wait()
-            local c = plr.Character
-            if c and c:FindFirstChild("HumanoidRootPart") then
-                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,-1,0)
-            end
-        end
-    end)
-end
-
-function flyDownHoldStop()
-    if flyDownConn then
-        if typeof(flyDownConn) == "thread" then task.cancel(flyDownConn) end
-        flyDownConn = nil
-    end
-end
-
--- ─── Drag da janela Fly ──────────────────────────────────────────
+-- ─── Drag handling global ────────────────────────────────────────
 UserInputService.InputChanged:Connect(function(input)
-    if not S.dragging.fly then return end
     if input.UserInputType ~= Enum.UserInputType.MouseMovement
     and input.UserInputType ~= Enum.UserInputType.Touch then return end
-    local d = input.Position - S.dragging.flyStart
     local vp = S.vpSize
-    if vp.X <= 0 or not flyPanel then return end
-    local fw = flyPanel.Size.X.Offset
-    local fh = flyPanel.Size.Y.Offset
-    local baseX = S.dragging.flyStartPos.X.Scale * vp.X + S.dragging.flyStartPos.X.Offset
-    local baseY = S.dragging.flyStartPos.Y.Scale * vp.Y + S.dragging.flyStartPos.Y.Offset
-    local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
-    local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
-    flyPanel.Position = UDim2.new(0, nx, 0, ny)
+    if vp.X <= 0 then return end
+
+    if S.dragging.fly and flyPanel then
+        local d = input.Position - S.dragging.flyStart
+        local fw = flyPanel.Size.X.Offset
+        local fh = flyPanel.Size.Y.Offset
+        local baseX = S.dragging.flyStartPos.X.Scale * vp.X + S.dragging.flyStartPos.X.Offset
+        local baseY = S.dragging.flyStartPos.Y.Scale * vp.Y + S.dragging.flyStartPos.Y.Offset
+        local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
+        local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
+        flyPanel.Position = UDim2.new(0, nx, 0, ny)
+    elseif S.dragging.flyMini and flyMini then
+        local d = input.Position - S.dragging.flyMiniStart
+        local fw = flyMini.Size.X.Offset
+        local fh = flyMini.Size.Y.Offset
+        local baseX = S.dragging.flyMiniStartPos.X.Scale * vp.X + S.dragging.flyMiniStartPos.X.Offset
+        local baseY = S.dragging.flyMiniStartPos.Y.Scale * vp.Y + S.dragging.flyMiniStartPos.Y.Offset
+        local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
+        local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
+        flyMini.Position = UDim2.new(0, nx, 0, ny)
+    end
 end)
 
 -- ─── CharacterAdded do Fly (reset ao morrer) ─────────────────────
@@ -2830,7 +2934,7 @@ plr.CharacterAdded:Connect(function(newChar)
     end
 end)
 
--- ─── Registro do card Fly na aba Misc ────────────────────────────
+-- ─── Card Fly na aba Misc ────────────────────────────────────────
 local Fly = Tabs.Misc:AddToggle("Fly", {
     Title = "Fly",
     Default = false,
@@ -2840,13 +2944,68 @@ local Fly = Tabs.Misc:AddToggle("Fly", {
 
 Fly:OnChanged(function()
     if Options.Fly.Value then
-        flyToggleHandler()
-        task.wait(0.05)
+        -- 1) abre a janela ANTES de entrar no loop de voo (evita travamento)
         openFlyPanel()
+        -- 2) dispara o handler de voo em thread separada
+        task.spawn(function()
+            flyToggleHandler()
+        end)
         showToast("fly · activated")
     else
-        flyToggleHandler()
-        closeFlyPanel()
+        -- 1) desliga o voo primeiro (quebra o while)
+        task.spawn(function()
+            flyToggleHandler()
+        end)
+        -- 2) fecha a UI imediatamente
+        closeFlyPanel(true)
         showToast("fly · deactivated")
     end
 end)
+
+-- ─── Botão "config" no card Fly (reabrir se fechou com ×) ────────
+-- Adiciona um pequeno botão no card Fly usando um hook no renderTab
+local _origRenderTab = renderTab
+renderTab = function(tabName)
+    _origRenderTab(tabName)
+    if tabName ~= "Misc" then return end
+    -- acha o card do Fly
+    for _, c in ipairs(contentHolder:GetChildren()) do
+        if c:IsA("Frame") then
+            local lbl = c:FindFirstChildWhichIsA("TextLabel")
+            if lbl and lbl.Text == "Fly" then
+                -- adiciona botão "config" ao lado do toggle
+                local cfgBtn = Instance.new("TextButton")
+                cfgBtn.Size = UDim2.new(0, 44, 0, 24)
+                cfgBtn.AnchorPoint = Vector2.new(1, 1)
+                cfgBtn.Position = UDim2.new(1, -16, 1, -8)
+                cfgBtn.BackgroundColor3 = T.input
+                cfgBtn.Text = "config"
+                cfgBtn.TextColor3 = T.accentLt
+                cfgBtn.Font = T.fontBold
+                cfgBtn.TextSize = 9
+                cfgBtn.AutoButtonColor = false
+                cfgBtn.Active = true
+                cfgBtn.ZIndex = 17
+                cfgBtn.Parent = c
+                corner(cfgBtn, 8)
+                local cs = stroke(cfgBtn, T.border, 1)
+                cfgBtn.MouseEnter:Connect(function()
+                    tween(cfgBtn, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
+                    tween(cs, TWEEN_FAST, { Color = T.accentDk })
+                end)
+                cfgBtn.MouseLeave:Connect(function()
+                    tween(cfgBtn, TWEEN_FAST, { BackgroundColor3 = T.input })
+                    tween(cs, TWEEN_FAST, { Color = T.border })
+                end)
+                cfgBtn.MouseButton1Click:Connect(function()
+                    if Options.Fly and Options.Fly.Value then
+                        openFlyPanel()
+                    else
+                        showToast("enable fly first", true)
+                    end
+                end)
+                break
+            end
+        end
+    end
+end
