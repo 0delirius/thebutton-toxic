@@ -1,8 +1,9 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v2.3                               ║
+    ║   TOXIC · v2.1                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
+    ║   + Fly module (FLY GUI V3 by XNEO)          ║
     ╚══════════════════════════════════════════════╝
 ]]
 
@@ -17,34 +18,13 @@ local plr = Players.LocalPlayer
 local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
-pcall(function()
-    if hideUI then hideUI() end
-end)
-
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v2.3"
+local VERSION = "v2.1"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
 
-local TXT = {
-    splashStarting   = "starting…",
-    splashLoading    = "loading " .. GAME .. " modules…",
-    splashSyncing    = "syncing…",
-    splashReady      = "ready",
-    dedicated        = "dedicated to " .. GAME,
-    subtitle         = "by " .. HANDLE .. " · " .. VERSION,
-    idle             = "idle",
-    activeFmt        = "%d / %d active",
-    enabled          = "enabled",
-    disabled         = "disabled",
-    clickToRun       = "click to run",
-    metricsFmt       = "%d fps · %s",
-    metricsNoPing    = "-- ms",
-    toastReady       = BRAND .. " " .. VERSION .. " · ready",
-}
-
--- ═══════════════ THEME ═══════════════
+-- ═══════════════ THEME · TOXIC ═══════════════
 local T = {
     bg         = Color3.fromRGB(12, 14, 18),
     panel      = Color3.fromRGB(20, 23, 28),
@@ -52,17 +32,21 @@ local T = {
     elem       = Color3.fromRGB(24, 28, 34),
     elemHi     = Color3.fromRGB(32, 37, 44),
     input      = Color3.fromRGB(15, 18, 22),
+
     accent     = Color3.fromRGB(90, 210, 140),
     accentDk   = Color3.fromRGB(55, 140, 90),
     accentLt   = Color3.fromRGB(150, 235, 180),
+
     text       = Color3.fromRGB(238, 244, 248),
     sub        = Color3.fromRGB(148, 160, 172),
     subDim     = Color3.fromRGB(96, 108, 120),
+
     ok         = Color3.fromRGB(90, 210, 140),
     err        = Color3.fromRGB(248, 113, 113),
     warn       = Color3.fromRGB(251, 191, 36),
     border     = Color3.fromRGB(44, 50, 62),
     borderHi   = Color3.fromRGB(62, 70, 86),
+
     font       = Enum.Font.BuilderSansMedium,
     fontBold   = Enum.Font.BuilderSansBold,
 }
@@ -191,43 +175,6 @@ do
         b.Parent = p
         return b
     end
-    local function vbar(p, x, y, w, h, color)
-        local b = Instance.new("Frame")
-        b.Size = UDim2.new(0, w, 0, h)
-        b.Position = UDim2.new(0, x, 0, y)
-        b.BackgroundColor3 = color
-        b.BorderSizePixel = 0
-        b.Parent = p
-        return b
-    end
-    local function round(p, x, y, w, h, r, color, thickness)
-        local c = Instance.new("Frame")
-        c.Position = UDim2.new(0, x, 0, y)
-        c.Size = UDim2.new(0, w, 0, h)
-        c.BackgroundTransparency = 1
-        c.Parent = p
-        local uc = Instance.new("UICorner")
-        uc.CornerRadius = UDim.new(0, r)
-        uc.Parent = c
-        local s = Instance.new("UIStroke")
-        s.Color = color
-        s.Thickness = thickness or 1.6
-        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        s.Parent = c
-        return c
-    end
-    local function dot(p, x, y, d, color)
-        local f = Instance.new("Frame")
-        f.Size = UDim2.new(0, d, 0, d)
-        f.Position = UDim2.new(0, x, 0, y)
-        f.BackgroundColor3 = color
-        f.BorderSizePixel = 0
-        f.Parent = p
-        local uc = Instance.new("UICorner")
-        uc.CornerRadius = UDim.new(0, d)
-        uc.Parent = f
-        return f
-    end
 
     function Icons.main(parent, size, color)
         local f = base(parent, size)
@@ -239,19 +186,35 @@ do
 
     function Icons.esp(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.31, color, 1.6)
-        dot(f, size * 0.41, size * 0.41, size * 0.18, color)
+        local ring = Instance.new("Frame")
+        ring.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
+        ring.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
+        ring.BackgroundTransparency = 1
+        ring.Parent = f
+        corner(ring, size * 0.31)
+        stroke(ring, color, 1.6)
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.new(0, size * 0.18, 0, size * 0.18)
+        dot.Position = UDim2.new(0, size * 0.41, 0, size * 0.41)
+        dot.BackgroundColor3 = color
+        dot.BorderSizePixel = 0
+        dot.Parent = f
+        corner(dot, size * 0.09)
         return f
     end
 
     function Icons.misc(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.28, size * 0.28, size * 0.44, size * 0.44, size * 0.12, color, 1.6)
-        bar(f, size * 0.44, size * 0.10, size * 0.12, size * 0.18, color)
-        bar(f, size * 0.44, size * 0.72, size * 0.12, size * 0.18, color)
-        vbar(f, size * 0.10, size * 0.44, size * 0.18, size * 0.12, color)
-        vbar(f, size * 0.72, size * 0.44, size * 0.18, size * 0.12, color)
-        dot(f, size * 0.42, size * 0.42, size * 0.16, T.input)
+        for i = 0, 2 do
+            bar(f, size * 0.15, size * (0.25 + i * 0.22), size * 0.7, 1.6, color)
+            local dot = Instance.new("Frame")
+            dot.Size = UDim2.new(0, size * 0.2, 0, size * 0.2)
+            dot.Position = UDim2.new(0, size * (0.05 + i * 0.28), 0, size * (0.18 + i * 0.22))
+            dot.BackgroundColor3 = color
+            dot.BorderSizePixel = 0
+            dot.Parent = f
+            corner(dot, size * 0.1)
+        end
         return f
     end
 
@@ -312,7 +275,13 @@ do
 
     function Icons.noclip(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.08, color, 1.5)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
+        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.08)
+        stroke(c, color, 1.5)
         bar(f, size * 0.28, size * 0.49, size * 0.44, 2, color)
         local h1 = bar(f, size * 0.55, size * 0.36, size * 0.24, 2, color)
         h1.Rotation = 45
@@ -323,7 +292,7 @@ do
 
     function Icons.fall(parent, size, color)
         local f = base(parent, size)
-        vbar(f, size * 0.49, size * 0.18, 2, size * 0.42, color)
+        bar(f, size * 0.49, size * 0.18, 2, size * 0.42, color)
         local h1 = bar(f, size * 0.36, size * 0.52, size * 0.24, 2, color)
         h1.Rotation = 45
         local h2 = bar(f, size * 0.62, size * 0.52, size * 0.24, 2, color)
@@ -337,37 +306,59 @@ do
 
     function Icons.aura(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.12, size * 0.12, size * 0.76, size * 0.76, size * 0.38, color, 1.2)
-        round(f, size * 0.26, size * 0.26, size * 0.48, size * 0.48, size * 0.24, color, 1.6)
-        dot(f, size * 0.42, size * 0.42, size * 0.16, color)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.3, 0, size * 0.3)
+        c.Position = UDim2.new(0, size * 0.35, 0, size * 0.35)
+        c.BackgroundColor3 = color
+        c.BorderSizePixel = 0
+        c.Parent = f
+        corner(c, size * 0.15)
+        for i = 0, 3 do
+            local ang = i * (math.pi / 2)
+            local r = bar(f, size * 0.5 + math.cos(ang) * size * 0.38 - 1,
+                             size * 0.5 + math.sin(ang) * size * 0.38 - 1, 2, 2, color)
+            r.AnchorPoint = Vector2.new(0.5, 0.5)
+        end
         return f
     end
 
     function Icons.instant(parent, size, color)
         local f = base(parent, size)
-        local s1 = bar(f, size * 0.42, size * 0.12, size * 0.14, size * 0.3, color)
-        s1.Rotation = 25
-        local s2 = bar(f, size * 0.42, size * 0.38, size * 0.14, size * 0.3, color)
-        s2.Rotation = -25
-        local s3 = bar(f, size * 0.42, size * 0.64, size * 0.14, size * 0.3, color)
-        s3.Rotation = 25
+        local l1 = bar(f, size * 0.42, size * 0.15, size * 0.18, 2, color)
+        l1.Size = UDim2.new(0, size * 0.16, 0, size * 0.35)
+        l1.Rotation = 25
+        l1.Position = UDim2.new(0, size * 0.42, 0, size * 0.15)
+        local l2 = bar(f, size * 0.5, size * 0.42, size * 0.18, 2, color)
+        l2.Size = UDim2.new(0, size * 0.16, 0, size * 0.42)
+        l2.Rotation = -25
+        l2.Position = UDim2.new(0, size * 0.48, 0, size * 0.42)
         return f
     end
 
     function Icons.collect(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.22, size * 0.34, size * 0.56, size * 0.48, size * 0.08, color, 1.5)
-        vbar(f, size * 0.49, size * 0.12, 2, size * 0.28, color)
-        local h1 = bar(f, size * 0.38, size * 0.34, size * 0.16, 2, color)
-        h1.Rotation = -45
-        local h2 = bar(f, size * 0.54, size * 0.34, size * 0.16, 2, color)
-        h2.Rotation = 45
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
+        c.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.08)
+        stroke(c, color, 1.5)
+        bar(f, size * 0.32, size * 0.5, size * 0.36, 2, color)
+        local h = bar(f, size * 0.55, size * 0.4, size * 0.2, 2, color)
+        h.Rotation = -45
         return f
     end
 
     function Icons.fullbright(parent, size, color)
         local f = base(parent, size)
-        dot(f, size * 0.29, size * 0.29, size * 0.42, color)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
+        c.Position = UDim2.new(0, size * 0.29, 0, size * 0.29)
+        c.BackgroundColor3 = color
+        c.BorderSizePixel = 0
+        c.Parent = f
+        corner(c, size * 0.21)
         for i = 0, 7 do
             local ang = i * (math.pi / 4)
             local ray = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
@@ -381,27 +372,27 @@ do
 
     function Icons.safe(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.25, size * 0.16, size * 0.5, size * 0.38, size * 0.08, color, 1.6)
-        local tip = Instance.new("Frame")
-        tip.Size = UDim2.new(0, size * 0.34, 0, size * 0.34)
-        tip.Position = UDim2.new(0, size * 0.33, 0, size * 0.46)
-        tip.BackgroundTransparency = 1
-        tip.Parent = f
-        local uc = Instance.new("UICorner")
-        uc.CornerRadius = UDim.new(0, size * 0.06)
-        uc.Parent = tip
-        local s = Instance.new("UIStroke")
-        s.Color = color
-        s.Thickness = 1.6
-        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        s.Parent = tip
-        tip.Rotation = 45
+        local s = Instance.new("Frame")
+        s.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
+        s.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
+        s.BackgroundTransparency = 1
+        s.Parent = f
+        corner(s, size * 0.1)
+        stroke(s, color, 1.6)
+        bar(f, size * 0.4, size * 0.46, size * 0.2, 2, color)
+        bar(f, size * 0.5 - 1, size * 0.38, 2, size * 0.24, color)
         return f
     end
 
     function Icons.mine(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.32, size * 0.32, size * 0.36, size * 0.36, size * 0.18, color, 1.6)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.36, 0, size * 0.36)
+        c.Position = UDim2.new(0, size * 0.32, 0, size * 0.32)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.18)
+        stroke(c, color, 1.6)
         for i = 0, 7 do
             local ang = i * (math.pi / 4)
             local sp = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
@@ -415,29 +406,52 @@ do
 
     function Icons.espItem(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.15, size * 0.29, size * 0.7, size * 0.42, size * 0.21, color, 1.6)
-        dot(f, size * 0.4, size * 0.4, size * 0.2, color)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.7, 0, size * 0.4)
+        c.Position = UDim2.new(0, size * 0.15, 0, size * 0.3)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.2)
+        stroke(c, color, 1.5)
+        local d = mkDot(f, size * 0.22, color)
+        d.Position = UDim2.new(0, size * 0.39, 0, size * 0.39)
         return f
     end
 
     function Icons.espPlayer(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.34, size * 0.12, size * 0.32, size * 0.32, size * 0.16, color, 1.6)
+        local head = Instance.new("Frame")
+        head.Size = UDim2.new(0, size * 0.32, 0, size * 0.32)
+        head.Position = UDim2.new(0, size * 0.34, 0, size * 0.12)
+        head.BackgroundTransparency = 1
+        head.Parent = f
+        corner(head, size * 0.16)
+        stroke(head, color, 1.6)
         bar(f, size * 0.24, size * 0.72, size * 0.52, 2, color)
         return f
     end
 
     function Icons.cooldown(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.31, color, 1.6)
-        vbar(f, size * 0.49, size * 0.28, 2, size * 0.22, color)
-        bar(f, size * 0.49, size * 0.49, size * 0.16, 2, color)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
+        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.31)
+        stroke(c, color, 1.5)
+        bar(f, size * 0.49, size * 0.29, 2, size * 0.21, color)
+        local h = bar(f, size * 0.49, size * 0.49, size * 0.16, 2, color)
+        local x1 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
+        x1.Rotation = 45
+        local x2 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
+        x2.Rotation = -45
         return f
     end
 
     function Icons.jump(parent, size, color)
         local f = base(parent, size)
-        vbar(f, size * 0.49, size * 0.42, 2, size * 0.42, color)
+        bar(f, size * 0.49, size * 0.42, 2, size * 0.42, color)
         local h1 = bar(f, size * 0.36, size * 0.42, size * 0.24, 2, color)
         h1.Rotation = -45
         local h2 = bar(f, size * 0.62, size * 0.42, size * 0.24, 2, color)
@@ -448,44 +462,50 @@ do
 
     function Icons.stamina(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.14, size * 0.18, size * 0.4, size * 0.4, size * 0.2, color, 1.6)
-        round(f, size * 0.46, size * 0.18, size * 0.4, size * 0.4, size * 0.2, color, 1.6)
-        local tip = Instance.new("Frame")
-        tip.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
-        tip.Position = UDim2.new(0, size * 0.29, 0, size * 0.46)
-        tip.BackgroundTransparency = 1
-        tip.Parent = f
-        local uc = Instance.new("UICorner")
-        uc.CornerRadius = UDim.new(0, size * 0.06)
-        uc.Parent = tip
-        local s = Instance.new("UIStroke")
-        s.Color = color
-        s.Thickness = 1.6
-        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        s.Parent = tip
-        tip.Rotation = 45
+        local c1 = Instance.new("Frame")
+        c1.Size = UDim2.new(0, size * 0.4, 0, size * 0.4)
+        c1.Position = UDim2.new(0, size * 0.14, 0, size * 0.28)
+        c1.BackgroundTransparency = 1
+        c1.Parent = f
+        corner(c1, size * 0.2)
+        stroke(c1, color, 1.5)
+        local c2 = c1:Clone()
+        c2.Position = UDim2.new(0, size * 0.46, 0, size * 0.28)
+        c2.Parent = f
         return f
     end
 
     function Icons.inventory(parent, size, color)
         local f = base(parent, size)
-        round(f, size * 0.22, size * 0.34, size * 0.56, size * 0.5, size * 0.1, color, 1.6)
-        round(f, size * 0.36, size * 0.22, size * 0.28, size * 0.18, size * 0.09, color, 1.6)
-        bar(f, size * 0.32, size * 0.56, size * 0.36, 1.6, color)
+        local grid = Instance.new("Frame")
+        grid.Size = UDim2.new(0, size * 0.7, 0, size * 0.7)
+        grid.Position = UDim2.new(0, size * 0.15, 0, size * 0.15)
+        grid.BackgroundTransparency = 1
+        grid.Parent = f
+        corner(grid, size * 0.08)
+        stroke(grid, color, 1.5)
+        for i = 0, 1 do
+            bar(f, size * (0.25 + i * 0.28), size * 0.3, 2, size * 0.4, color)
+            bar(f, size * 0.3, size * (0.3 + i * 0.28), size * 0.4, 2, color)
+        end
         return f
     end
 
+    -- ── Ícone do Fly (asa estilizada) ──
     function Icons.fly(parent, size, color)
         local f = base(parent, size)
-        vbar(f, size * 0.49, size * 0.28, 2, size * 0.44, color)
-        local h1 = bar(f, size * 0.38, size * 0.32, size * 0.2, 2, color)
-        h1.Rotation = -45
-        local h2 = bar(f, size * 0.6, size * 0.32, size * 0.2, 2, color)
-        h2.Rotation = 45
-        bar(f, size * 0.2, size * 0.5, size * 0.18, 1.6, color)
-        bar(f, size * 0.2, size * 0.62, size * 0.18, 1.6, color)
-        bar(f, size * 0.64, size * 0.5, size * 0.18, 1.6, color)
-        bar(f, size * 0.64, size * 0.62, size * 0.18, 1.6, color)
+        local body = Instance.new("Frame")
+        body.Size = UDim2.new(0, size * 0.16, 0, size * 0.16)
+        body.Position = UDim2.new(0, size * 0.42, 0, size * 0.46)
+        body.BackgroundColor3 = color
+        body.BorderSizePixel = 0
+        body.Parent = f
+        corner(body, size * 0.08)
+        local wl = bar(f, size * 0.10, size * 0.40, size * 0.42, 2, color)
+        wl.Rotation = -28
+        local wr = bar(f, size * 0.50, size * 0.40, size * 0.42, 2, color)
+        wr.Rotation = 28
+        bar(f, size * 0.42, size * 0.66, size * 0.16, 2, color)
         return f
     end
 end
@@ -528,7 +548,7 @@ local function rippleAtInput(parent, input)
     end)
 end
 
--- ═══════════════ GUI PARENT ═══════════════
+-- ═══════════════ GUI PARENT + CLEANUP ═══════════════
 if getgenv().Toxic_UI then
     pcall(function() getgenv().Toxic_UI:Destroy() end)
 end
@@ -590,8 +610,7 @@ local function showToast(msg, isErr)
     toastText.TextColor3 = isErr and T.err or T.text
     if toastIcon then toastIcon:Destroy() end
     toastIcon = isErr and Icons.x(toast, 10, T.err) or Icons.check(toast, 10, T.ok)
-    toastIcon.AnchorPoint = Vector2.new(0, 0.5)
-    toastIcon.Position = UDim2.new(0, 12, 0.5, 0)
+    toastIcon.Position = UDim2.new(0, 12, 0.5, -5)
     toastIcon.ZIndex = 22
     toastIcon.Size = UDim2.new(0, 0, 0, 0)
     tween(toastIcon, TWEEN_POP, { Size = UDim2.new(0, 10, 0, 10) })
@@ -722,7 +741,7 @@ local splashSub = Instance.new("TextLabel")
 splashSub.Size = UDim2.new(1, 0, 0, 14)
 splashSub.Position = UDim2.new(0, 0, 0.58, 32)
 splashSub.BackgroundTransparency = 1
-splashSub.Text = TXT.dedicated
+splashSub.Text = "dedicated for " .. GAME
 splashSub.TextColor3 = T.accentLt
 splashSub.Font = T.font
 splashSub.TextSize = 10
@@ -749,23 +768,12 @@ barFill.Parent = barBg
 corner(barFill, 2)
 gradient(barFill, T.accentLt, T.accent, 0)
 
-local barGlow = Instance.new("Frame")
-barGlow.Size = UDim2.new(0, 8, 0, 8)
-barGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-barGlow.Position = UDim2.new(1, 0, 0.5, 0)
-barGlow.BackgroundColor3 = T.accentLt
-barGlow.BorderSizePixel = 0
-barGlow.ZIndex = 104
-barGlow.Parent = barFill
-corner(barGlow, 4)
-stroke(barGlow, T.accentLt, 2, 0.5)
-
 local splashStatus = Instance.new("TextLabel")
 splashStatus.Size = UDim2.new(0, 180, 0, 14)
 splashStatus.AnchorPoint = Vector2.new(0.5, 0.5)
 splashStatus.Position = UDim2.new(0.5, 0, 0.89, 0)
 splashStatus.BackgroundTransparency = 1
-splashStatus.Text = TXT.splashStarting
+splashStatus.Text = "starting…"
 splashStatus.TextColor3 = T.subDim
 splashStatus.Font = T.font
 splashStatus.TextSize = 10
@@ -797,10 +805,10 @@ task.spawn(function()
 end)
 
 local statusMessages = {
-    [0]    = TXT.splashStarting,
-    [0.35] = TXT.splashLoading,
-    [0.7]  = TXT.splashSyncing,
-    [0.95] = TXT.splashReady,
+    [0]    = "starting…",
+    [0.35] = "loading " .. GAME .. " modules…",
+    [0.7]  = "syncing…",
+    [0.95] = "ready",
 }
 local lastStatus = ""
 
@@ -861,7 +869,7 @@ floatGlyph.ZIndex = 31
 floatGlyph.Parent = floatBtn
 
 local floatDot = mkDot(gui, 10, T.accent)
-floatDot.Position = UDim2.new(0, 57, 0.5, 17)
+floatDot.Position = UDim2.new(0, 54, 0.5, 16)
 floatDot.ZIndex = 32
 stroke(floatDot, T.panel, 2)
 
@@ -877,14 +885,8 @@ end)
 
 local function pulseFloatBtn()
     tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 54, 0, 54) })
-    if floatDot.Visible then
-        tween(floatDot, TWEEN_POP, { Position = UDim2.new(0, 60, 0.5, 20) })
-    end
     task.delay(0.16, function()
         tween(floatBtn, TWEEN_FAST, { Size = UDim2.new(0, 48, 0, 48) })
-        if floatDot.Visible then
-            tween(floatDot, TWEEN_FAST, { Position = UDim2.new(0, 57, 0.5, 17) })
-        end
     end)
 end
 
@@ -911,7 +913,7 @@ UserInputService.InputChanged:Connect(function(input)
         local nx = math.clamp(baseX + d.X, 0, vp.X - 48)
         local ny = math.clamp(baseY + d.Y, 0, vp.Y - 48)
         floatBtn.Position = UDim2.new(0, nx, 0, ny)
-        floatDot.Position = UDim2.new(0, nx + 41, 0, ny + 41)
+        floatDot.Position = UDim2.new(0, nx + 38, 0, ny + 40)
     end
 end)
 
@@ -1092,7 +1094,7 @@ headerLogoGlyph.Parent = headerLogo
 
 local brandLabel = mkLabel(panel, BRAND, 70, 12, 200, 24, 20, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, TXT.subtitle, 70, 40, 260, 14, 10, T.subDim, false)
+local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 70, 40, 260, 14, 10, T.subDim, false)
 subLabel.ZIndex = 12
 
 local gameBadge = Instance.new("Frame")
@@ -1120,6 +1122,15 @@ headerLine.BorderSizePixel = 0
 headerLine.ZIndex = 14
 headerLine.Parent = panel
 gradient3(headerLine, T.panel, T.accent, T.panel, 0)
+task.spawn(function()
+    while headerLine.Parent do
+        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.3 })
+        task.wait(2.4)
+        if not headerLine.Parent then break end
+        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.75 })
+        task.wait(2.4)
+    end
+end)
 
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 30)
@@ -1139,11 +1150,13 @@ closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 closeIcon.ZIndex = 21
 
 closeBtn.MouseEnter:Connect(function()
+    tween(closeBtn, TWEEN_FAST, { BackgroundColor3 = T.elem })
     for _, f in ipairs(closeIcon:GetChildren()) do
         if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.err }) end
     end
 end)
 closeBtn.MouseLeave:Connect(function()
+    tween(closeBtn, TWEEN_FAST, { BackgroundColor3 = T.panel })
     for _, f in ipairs(closeIcon:GetChildren()) do
         if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
     end
@@ -1210,26 +1223,26 @@ gradient(footerLine, T.borderHi, T.border, 0)
 local metricsDot = mkDot(panel, 6, T.ok)
 metricsDot.Position = UDim2.new(0, 22, 1, -22)
 metricsDot.ZIndex = 15
-local metricsDotHalo = stroke(metricsDot, T.accentLt, 2, 0.7)
 
-local metricsLabel = mkLabel(panel, string.format(TXT.metricsFmt, 0, TXT.metricsNoPing), 34, 0, 240, 16, 10, T.subDim, false)
+local metricsLabel = mkLabel(panel, "0 fps  ·  -- ms", 34, 0, 240, 16, 10, T.subDim, false)
 metricsLabel.Position = UDim2.new(0, 34, 1, -28)
 metricsLabel.ZIndex = 15
 
-local activeCount = mkLabel(panel, string.format(TXT.activeFmt, 0, 0), 0, 0, 140, 16, 10, T.subDim, false)
+local activeCount = mkLabel(panel, "0 / 0 active", 0, 0, 140, 16, 10, T.subDim, false)
 activeCount.AnchorPoint = Vector2.new(0.5, 1)
 activeCount.Position = UDim2.new(0.5, 0, 1, -28)
 activeCount.Size = UDim2.new(0, 140, 0, 16)
 activeCount.TextXAlignment = Enum.TextXAlignment.Center
 activeCount.ZIndex = 15
 
-local statusLabel = mkLabel(panel, TXT.idle, 0, 0, 200, 16, 9, T.subDim, false)
+local statusLabel = mkLabel(panel, "no feature active", 0, 0, 200, 16, 9, T.subDim, false)
 statusLabel.AnchorPoint = Vector2.new(1, 1)
 statusLabel.Position = UDim2.new(1, -22, 1, -28)
 statusLabel.Size = UDim2.new(0, 200, 0, 16)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Right
 statusLabel.ZIndex = 15
 
+-- ═══════════════ OPTIONS + ACTIVE TRACKER ═══════════════
 local Options = S.options
 local activeFeatures = S.activeFeatures
 local totalToggles = 0
@@ -1241,15 +1254,15 @@ local function updateStatusLabel()
     end
     table.sort(active)
 
-    activeCount.Text = string.format(TXT.activeFmt, #active, totalToggles)
+    activeCount.Text = string.format("%d / %d active", #active, totalToggles)
     if #active == 0 then
         activeCount.TextColor3 = T.subDim
-        statusLabel.Text = TXT.idle
+        statusLabel.Text = "no feature active"
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.subDim })
     else
         activeCount.TextColor3 = T.accentLt
         local txt = table.concat(active, ", ")
-        if #txt > 28 then txt = txt:sub(1, 28) .. "…" end
+        if #txt > 28 then txt = table.concat(active, ", "):sub(1, 28) .. "…" end
         statusLabel.Text = txt
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.accentLt })
     end
@@ -1292,15 +1305,14 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
     local iconBgStroke = stroke(iconBg, T.border, 1)
 
     local icon = (iconFn or Icons.esp)(iconBg, 20, T.accentLt)
-    icon.AnchorPoint = Vector2.new(0.5, 0.5)
-    icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    icon.Position = UDim2.new(0.5, -10, 0.5, -10)
     icon.ZIndex = 17
 
     mkLabel(row, label, 64, 14, w - 120, 18, 13, T.text, true).ZIndex = 16
     if hint and hint ~= "" then
         mkLabel(row, hint, 64, 36, w - 120, 14, 9, T.subDim, false).ZIndex = 16
     end
-    local stateLbl = mkLabel(row, initial and TXT.enabled or TXT.disabled, 64, 56, w - 120, 12, 8, initial and T.accentLt or T.subDim, false)
+    local stateLbl = mkLabel(row, initial and "enabled" or "disabled", 64, 56, w - 120, 12, 8, initial and T.accentLt or T.subDim, false)
     stateLbl.ZIndex = 16
 
     local track = Instance.new("TextButton")
@@ -1340,7 +1352,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
             tween(trackStroke, TWEEN_FAST, { Color = T.accentDk })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 0 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.accentLt })
-            stateLbl.Text = TXT.enabled
+            stateLbl.Text = "enabled"
             tween(iconBgStroke, TWEEN_FAST, { Color = T.accentDk })
         else
             tween(track, TWEEN_FAST, { BackgroundColor3 = T.input })
@@ -1349,7 +1361,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
             tween(trackStroke, TWEEN_FAST, { Color = T.border })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 1 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.subDim })
-            stateLbl.Text = TXT.disabled
+            stateLbl.Text = "disabled"
             tween(iconBgStroke, TWEEN_FAST, { Color = T.border })
         end
         local targetPos = state and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
@@ -1417,15 +1429,14 @@ local function cButton(parent, x, y, w, label, hint, onApply, iconFn)
     local iconBgStroke = stroke(iconBg, T.border, 1)
 
     local icon = (iconFn or Icons.esp)(iconBg, 20, T.accentLt)
-    icon.AnchorPoint = Vector2.new(0.5, 0.5)
-    icon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    icon.Position = UDim2.new(0.5, -10, 0.5, -10)
     icon.ZIndex = 17
 
     mkLabel(row, label, 64, 14, w - 84, 18, 13, T.text, true).ZIndex = 16
     if hint and hint ~= "" then
         mkLabel(row, hint, 64, 36, w - 84, 14, 9, T.subDim, false).ZIndex = 16
     end
-    mkLabel(row, TXT.clickToRun, 64, 56, w - 84, 12, 8, T.subDim, false).ZIndex = 16
+    mkLabel(row, "click to trigger", 64, 56, w - 84, 12, 8, T.subDim, false).ZIndex = 16
 
     local chev = Instance.new("Frame")
     chev.Size = UDim2.new(0, 8, 0, 8)
@@ -1751,7 +1762,7 @@ RunService.Heartbeat:Connect(function(dt)
     if ok and type(v) == "number" and v > 0 then
         ping = v < 1 and math.floor(v * 1000 + 0.5) or math.floor(v + 0.5)
     end
-    metricsLabel.Text = string.format(TXT.metricsFmt, S.fps, ping and (ping .. " ms") or TXT.metricsNoPing)
+    metricsLabel.Text = string.format("%d fps  ·  %s", S.fps, ping and (ping .. " ms") or "-- ms")
     local dotColor = S.fps >= 50 and T.ok or (S.fps >= 30 and T.warn or T.err)
     tween(metricsDot, TWEEN_SMOOTH, { BackgroundColor3 = dotColor })
 end)
@@ -1820,7 +1831,7 @@ task.spawn(function()
     updateStatusLabel()
 
     task.wait(0.4)
-    showToast(TXT.toastReady)
+    showToast("TOXIC " .. VERSION .. " · ready")
 end)
 
 -- ════════════════════════════════════════════════════════════════
@@ -2009,473 +2020,6 @@ do
         Icon = Icons.mine,
     })
 
-    -- ═══════════════ FLY ═══════════════
-    local flyState = {
-        active = false,
-        speeds = 1,
-        maxspeed = 50,
-        bg = nil,
-        bv = nil,
-        stepConn = nil,
-        altHeld = nil,
-        panelVisible = false,
-        keys = { up = false, down = false },
-    }
-
-    local flyPanel = nil
-    local flyMiniBtn = nil
-    local flySpeedValueLbl = nil
-
-    local function updateFlySpeedLabel()
-        if flySpeedValueLbl then
-            flySpeedValueLbl.Text = tostring(flyState.speeds)
-        end
-    end
-
-    local function updateFlyMiniBtn()
-        if not flyMiniBtn then return end
-        flyMiniBtn.Visible = flyState.active and not flyState.panelVisible
-    end
-
-    local function createFlyMiniBtn()
-        if flyMiniBtn then return end
-        local b = Instance.new("TextButton")
-        b.Name = "FlyMini"
-        b.Size = UDim2.new(0, 44, 0, 44)
-        b.AnchorPoint = Vector2.new(1, 1)
-        b.Position = UDim2.new(1, -16, 1, -70)
-        b.BackgroundColor3 = T.accent
-        b.Text = ""
-        b.AutoButtonColor = false
-        b.Active = true
-        b.ZIndex = 44
-        b.Visible = false
-        b.Parent = gui
-        corner(b, 22)
-        stroke(b, T.accentDk, 1)
-        gradient3(b, T.accentLt, T.accent, T.accentDk, 135)
-
-        local ic = Icons.fly(b, 20, T.bg)
-        ic.AnchorPoint = Vector2.new(0.5, 0.5)
-        ic.Position = UDim2.new(0.5, 0, 0.5, 0)
-        ic.ZIndex = 45
-
-        local miniDot = mkDot(gui, 8, T.accent)
-        miniDot.AnchorPoint = Vector2.new(0.5, 0.5)
-        miniDot.Position = UDim2.new(1, -16, 1, -70)
-        miniDot.ZIndex = 46
-        stroke(miniDot, T.panel, 2)
-        b:SetAttribute("MiniDot", miniDot)
-
-        b.MouseButton1Click:Connect(function()
-            if flyPanel then
-                flyPanel.Visible = true
-                flyState.panelVisible = true
-            end
-            updateFlyMiniBtn()
-        end)
-        flyMiniBtn = b
-    end
-
-    local function createFlyPanel()
-        if flyPanel then return end
-        local p = Instance.new("Frame")
-        p.Name = "FlyPanel"
-        p.Size = UDim2.new(0, 240, 0, 180)
-        p.AnchorPoint = Vector2.new(1, 1)
-        p.Position = UDim2.new(1, -16, 1, -16)
-        p.BackgroundColor3 = T.panel
-        p.BorderSizePixel = 0
-        p.ZIndex = 45
-        p.Visible = false
-        p.Parent = gui
-        corner(p, 20)
-        stroke(p, T.border, 1)
-        gradient(p, T.panelHi, T.panel, 90)
-        flyPanel = p
-
-        -- grid pattern igual ao painel principal
-        local flyGrid = Instance.new("Frame")
-        flyGrid.Size = UDim2.new(1, 0, 1, 0)
-        flyGrid.BackgroundTransparency = 1
-        flyGrid.ClipsDescendants = true
-        flyGrid.ZIndex = 46
-        flyGrid.Parent = p
-        for i = 1, 8 do
-            local line = Instance.new("Frame")
-            line.Size = UDim2.new(1, 0, 0, 1)
-            line.Position = UDim2.new(0, 0, i / 8, 0)
-            line.BackgroundColor3 = T.accent
-            line.BackgroundTransparency = 0.95
-            line.BorderSizePixel = 0
-            line.ZIndex = 46
-            line.Parent = flyGrid
-        end
-        for i = 1, 8 do
-            local line = Instance.new("Frame")
-            line.Size = UDim2.new(0, 1, 1, 0)
-            line.Position = UDim2.new(i / 8, 0, 0, 0)
-            line.BackgroundColor3 = T.accent
-            line.BackgroundTransparency = 0.95
-            line.BorderSizePixel = 0
-            line.ZIndex = 46
-            line.Parent = flyGrid
-        end
-
-        local header = Instance.new("Frame")
-        header.Size = UDim2.new(1, 0, 0, 36)
-        header.BackgroundTransparency = 1
-        header.Active = true
-        header.ZIndex = 47
-        header.Parent = p
-
-        local logo = Instance.new("Frame")
-        logo.Size = UDim2.new(0, 22, 0, 22)
-        logo.Position = UDim2.new(0, 12, 0.5, -11)
-        logo.BackgroundColor3 = T.accent
-        logo.BorderSizePixel = 0
-        logo.ZIndex = 48
-        logo.Parent = header
-        corner(logo, 7)
-        gradient3(logo, T.accentLt, T.accent, T.accentDk, 135)
-        local logoStroke = stroke(logo, T.accentLt, 1.5, 0.4)
-        task.spawn(function()
-            while logo.Parent do
-                tween(logoStroke, TWEEN_LOOP, { Transparency = 0.15, Thickness = 2 })
-                task.wait(2.4)
-                if not logo.Parent then break end
-                tween(logoStroke, TWEEN_LOOP, { Transparency = 0.65, Thickness = 1 })
-                task.wait(2.4)
-            end
-        end)
-
-        local logoGlyph = Instance.new("TextLabel")
-        logoGlyph.Size = UDim2.new(1, 0, 1, 0)
-        logoGlyph.BackgroundTransparency = 1
-        logoGlyph.Text = "T"
-        logoGlyph.TextColor3 = T.bg
-        logoGlyph.Font = T.fontBold
-        logoGlyph.TextSize = 12
-        logoGlyph.ZIndex = 49
-        logoGlyph.Parent = logo
-
-        local title = mkLabel(header, "FLY", 42, 0, 120, 36, 12, T.text, true)
-        title.ZIndex = 48
-
-        local closeB = Instance.new("TextButton")
-        closeB.Size = UDim2.new(0, 24, 0, 24)
-        closeB.AnchorPoint = Vector2.new(1, 0.5)
-        closeB.Position = UDim2.new(1, -10, 0.5, 0)
-        closeB.BackgroundTransparency = 1
-        closeB.Text = ""
-        closeB.AutoButtonColor = false
-        closeB.Active = true
-        closeB.ZIndex = 48
-        closeB.Parent = header
-        corner(closeB, 12)
-
-        local closeI = Icons.x(closeB, 10, T.sub)
-        closeI.AnchorPoint = Vector2.new(0.5, 0.5)
-        closeI.Position = UDim2.new(0.5, 0, 0.5, 0)
-        closeI.ZIndex = 49
-
-        closeB.MouseEnter:Connect(function()
-            for _, f in ipairs(closeI:GetChildren()) do
-                if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.err }) end
-            end
-        end)
-        closeB.MouseLeave:Connect(function()
-            for _, f in ipairs(closeI:GetChildren()) do
-                if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
-            end
-        end)
-        closeB.MouseButton1Click:Connect(function()
-            flyPanel.Visible = false
-            flyState.panelVisible = false
-            updateFlyMiniBtn()
-        end)
-
-        local hline = Instance.new("Frame")
-        hline.Size = UDim2.new(1, -24, 0, 1)
-        hline.Position = UDim2.new(0, 12, 0, 36)
-        hline.BackgroundColor3 = T.accent
-        hline.BorderSizePixel = 0
-        hline.ZIndex = 47
-        hline.Parent = p
-        gradient3(hline, T.panel, T.accent, T.panel, 0)
-
-        mkLabel(p, "Speed", 14, 46, 60, 16, 10, T.subDim, false).ZIndex = 47
-
-        local minusB = Instance.new("TextButton")
-        minusB.Size = UDim2.new(0, 28, 0, 28)
-        minusB.Position = UDim2.new(0, 14, 0, 66)
-        minusB.BackgroundColor3 = T.input
-        minusB.Text = ""
-        minusB.AutoButtonColor = false
-        minusB.Active = true
-        minusB.ZIndex = 47
-        minusB.Parent = p
-        corner(minusB, 8)
-        stroke(minusB, T.border, 1)
-        mkLabel(minusB, "−", 0, 0, 28, 28, 16, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
-
-        flySpeedValueLbl = mkLabel(p, tostring(flyState.speeds), 46, 66, 80, 28, 13, T.text, true)
-        flySpeedValueLbl.TextXAlignment = Enum.TextXAlignment.Center
-        flySpeedValueLbl.ZIndex = 47
-
-        local plusB = Instance.new("TextButton")
-        plusB.Size = UDim2.new(0, 28, 0, 28)
-        plusB.Position = UDim2.new(0, 130, 0, 66)
-        plusB.BackgroundColor3 = T.input
-        plusB.Text = ""
-        plusB.AutoButtonColor = false
-        plusB.Active = true
-        plusB.ZIndex = 47
-        plusB.Parent = p
-        corner(plusB, 8)
-        stroke(plusB, T.border, 1)
-        mkLabel(plusB, "+", 0, 0, 28, 28, 16, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
-
-        minusB.MouseButton1Click:Connect(function()
-            if flyState.speeds > 1 then
-                flyState.speeds = flyState.speeds - 1
-                updateFlySpeedLabel()
-            end
-        end)
-        plusB.MouseButton1Click:Connect(function()
-            if flyState.speeds < 20 then
-                flyState.speeds = flyState.speeds + 1
-                updateFlySpeedLabel()
-            end
-        end)
-
-        mkLabel(p, "Altitude", 14, 100, 60, 16, 10, T.subDim, false).ZIndex = 47
-
-        local downB = Instance.new("TextButton")
-        downB.Size = UDim2.new(0, 28, 0, 28)
-        downB.Position = UDim2.new(0, 14, 0, 120)
-        downB.BackgroundColor3 = T.input
-        downB.Text = ""
-        downB.AutoButtonColor = false
-        downB.Active = true
-        downB.ZIndex = 47
-        downB.Parent = p
-        corner(downB, 8)
-        stroke(downB, T.border, 1)
-        mkLabel(downB, "▼", 0, 0, 28, 28, 10, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
-
-        mkLabel(p, "hold", 46, 120, 80, 28, 10, T.subDim, false).TextXAlignment = Enum.TextXAlignment.Center
-
-        local upB = Instance.new("TextButton")
-        upB.Size = UDim2.new(0, 28, 0, 28)
-        upB.Position = UDim2.new(0, 130, 0, 120)
-        upB.BackgroundColor3 = T.input
-        upB.Text = ""
-        upB.AutoButtonColor = false
-        upB.Active = true
-        upB.ZIndex = 47
-        upB.Parent = p
-        corner(upB, 8)
-        stroke(upB, T.border, 1)
-        mkLabel(upB, "▲", 0, 0, 28, 28, 10, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
-
-        local function stopAlt() flyState.altHeld = nil end
-        upB.MouseButton1Down:Connect(function() flyState.altHeld = "up" end)
-        upB.MouseButton1Up:Connect(stopAlt)
-        upB.MouseLeave:Connect(stopAlt)
-        downB.MouseButton1Down:Connect(function() flyState.altHeld = "down" end)
-        downB.MouseButton1Up:Connect(stopAlt)
-        downB.MouseLeave:Connect(stopAlt)
-
-        local footer = mkLabel(p, "WASD / joystick to move", 14, 152, 212, 14, 9, T.subDim, false)
-        footer.TextXAlignment = Enum.TextXAlignment.Center
-        footer.ZIndex = 47
-
-        header.InputBegan:Connect(function(input)
-            if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
-            S.dragging.fly = true
-            S.dragging.flyStart = input.Position
-            S.dragging.flyStartPos = p.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then S.dragging.fly = false end
-            end)
-        end)
-    end
-
-    local function flyCleanup()
-        if flyState.bg then pcall(function() flyState.bg:Destroy() end) flyState.bg = nil end
-        if flyState.bv then pcall(function() flyState.bv:Destroy() end) flyState.bv = nil end
-        if flyState.stepConn then pcall(function() flyState.stepConn:Disconnect() end) flyState.stepConn = nil end
-        local c = plr.Character
-        if c then
-            local h = c:FindFirstChildWhichIsA("Humanoid")
-            if h then h.PlatformStand = false end
-            local anim = c:FindFirstChild("Animate")
-            if anim then anim.Disabled = false end
-        end
-        flyState.active = false
-        flyState.altHeld = nil
-        flyState.keys.up = false
-        flyState.keys.down = false
-        if flyMiniBtn then flyMiniBtn.Visible = false end
-        local md = flyMiniBtn and flyMiniBtn:GetAttribute("MiniDot")
-        if md then md.Visible = false end
-    end
-
-    local function flyEnable()
-        if flyState.active then return end
-        local c = plr.Character
-        if not c then return end
-        local h = c:FindFirstChildWhichIsA("Humanoid")
-        if not h then return end
-        local part = h.RigType == Enum.HumanoidRigType.R6
-            and c:FindFirstChild("Torso")
-            or c:FindFirstChild("UpperTorso")
-        if not part then return end
-
-        flyState.active = true
-
-        local bg = Instance.new("BodyGyro")
-        bg.P = 9e4
-        bg.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-        bg.CFrame = part.CFrame
-        bg.Parent = part
-
-        local bv = Instance.new("BodyVelocity")
-        bv.Velocity = Vector3.new(0, 0.1, 0)
-        bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        bv.Parent = part
-
-        flyState.bg = bg
-        flyState.bv = bv
-        h.PlatformStand = true
-
-        local anim = c:FindFirstChild("Animate")
-        if anim then anim.Disabled = true end
-
-        flyState.stepConn = RunService.RenderStepped:Connect(function()
-            if not flyState.active then return end
-            local cc = plr.Character
-            if not cc then return end
-            local hh = cc:FindFirstChildWhichIsA("Humanoid")
-            if not hh then return end
-            local ppart = hh.RigType == Enum.HumanoidRigType.R6
-                and cc:FindFirstChild("Torso")
-                or cc:FindFirstChild("UpperTorso")
-            if not ppart then return end
-            if not flyState.bv or not flyState.bg then return end
-
-            local cam = Workspace.CurrentCamera
-            if not cam then return end
-
-            local md = hh.MoveDirection
-            local speedVal = flyState.maxspeed * flyState.speeds
-            if md.Magnitude > 0 then
-                local localDir = cam.CFrame:VectorToObjectSpace(md)
-                local flat = Vector3.new(localDir.X, 0, localDir.Z)
-                if flat.Magnitude > 0 then
-                    flat = flat.Unit
-                    local worldDir = cam.CFrame:VectorToWorldSpace(flat)
-                    flyState.bv.Velocity = worldDir * speedVal + Vector3.new(0, 0.1, 0)
-                else
-                    flyState.bv.Velocity = Vector3.new(0, 0.1, 0)
-                end
-            else
-                flyState.bv.Velocity = Vector3.new(0, 0.1, 0)
-            end
-            flyState.bg.CFrame = cam.CFrame
-        end)
-    end
-
-    local Fly = Tabs.Main:AddToggle("Fly", {
-        Title = "Fly",
-        Default = false,
-        Description = "free flight · WASD or joystick",
-        Icon = Icons.fly,
-    })
-
-    Fly:OnChanged(function()
-        if Options.Fly.Value then
-            flyEnable()
-            createFlyPanel()
-            createFlyMiniBtn()
-            if flyPanel then
-                flyPanel.Visible = true
-                flyState.panelVisible = true
-            end
-            updateFlyMiniBtn()
-            local md = flyMiniBtn and flyMiniBtn:GetAttribute("MiniDot")
-            if md then md.Visible = false end
-        else
-            flyCleanup()
-            if flyPanel then
-                flyPanel.Visible = false
-                flyState.panelVisible = false
-            end
-            updateFlyMiniBtn()
-        end
-    end)
-
-    UserInputService.InputBegan:Connect(function(input, processed)
-        if processed then return end
-        if input.KeyCode == Enum.KeyCode.Space then flyState.keys.up = true end
-        if input.KeyCode == Enum.KeyCode.LeftControl then flyState.keys.down = true end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.KeyCode == Enum.KeyCode.Space then flyState.keys.up = false end
-        if input.KeyCode == Enum.KeyCode.LeftControl then flyState.keys.down = false end
-    end)
-
-    task.spawn(function()
-        while true do
-            task.wait(0.05)
-            if flyState.active then
-                local c = plr.Character
-                if c and c:FindFirstChild("HumanoidRootPart") then
-                    local dir = 0
-                    if flyState.keys.up or flyState.altHeld == "up" then dir = 1 end
-                    if flyState.keys.down or flyState.altHeld == "down" then dir = -1 end
-                    if dir ~= 0 then
-                        c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame + Vector3.new(0, dir, 0)
-                    end
-                end
-            end
-        end
-    end)
-
-    plr.CharacterAdded:Connect(function()
-        task.wait(0.6)
-        if Options.Fly and Options.Fly.Value then
-            flyCleanup()
-            task.wait(0.1)
-            flyEnable()
-            if flyPanel then flyPanel.Visible = true end
-            flyState.panelVisible = true
-            updateFlyMiniBtn()
-        end
-    end)
-
-    UserInputService.InputChanged:Connect(function(input)
-        if not S.dragging.fly then return end
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-            if not flyPanel then return end
-            local d = input.Position - S.dragging.flyStart
-            local vp = S.vpSize
-            if vp.X <= 0 then return end
-            local curX = S.dragging.flyStartPos.X.Offset
-            local curY = S.dragging.flyStartPos.Y.Offset
-            local minX = math.min(-vp.X + 240, 0)
-            local minY = math.min(-vp.Y + 180, 0)
-            local nx = math.clamp(curX + d.X, minX, 0)
-            local ny = math.clamp(curY + d.Y, minY, 0)
-            flyPanel.Position = UDim2.new(1, nx, 1, ny)
-        end
-    end)
-
-    -- ═══════════════ FIM FLY ═══════════════
-
     local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown", Icon = Icons.cooldown })
     local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely", Icon = Icons.jump })
 
@@ -2489,7 +2033,7 @@ do
                 if not infJumpDebounce then
                     infJumpDebounce = true
                     plr.Character:FindFirstChildWhichIsA("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
-                    task.wait()
+                    wait()
                     infJumpDebounce = false
                 end
             end)
@@ -2652,5 +2196,657 @@ end
 game:GetService("Workspace").ChildAdded:Connect(function(obj)
     if Options.ItemESP and Options.ItemESP.Value then
         createESP(obj)
+    end
+end)
+
+-- ════════════════════════════════════════════════════════════════
+--  FLY MODULE · backend original (FLY GUI V3 by XNEO)
+--  + UI padronizada TOXIC (janela flutuante)
+-- ════════════════════════════════════════════════════════════════
+
+-- ─── Estado original do Fly (intocado) ───────────────────────────
+speeds = 1
+nowe = false
+
+local speaker = Players.LocalPlayer
+local flyChar = plr.Character
+local flyHum  = flyChar and flyChar:FindFirstChildWhichIsA("Humanoid")
+
+-- ─── Config refs da janela Fly ───────────────────────────────────
+local flyPanel = nil
+local flySpeedLabel = nil
+local flyPanelOpen = false
+
+-- ─── Build da janela Fly (padrão TOXIC) ──────────────────────────
+local function buildFlyPanel()
+    if flyPanel then return flyPanel end
+
+    local f = Instance.new("Frame")
+    f.Name = "FlyPanel"
+    f.Size = UDim2.new(0, 220, 0, 230)
+    f.AnchorPoint = Vector2.new(0, 0)
+    f.Position = UDim2.new(0.5, 320, 0.5, -115)
+    f.BackgroundColor3 = T.panel
+    f.BorderSizePixel = 0
+    f.Visible = false
+    f.ZIndex = 25
+    f.Active = true
+    f.Parent = gui
+    corner(f, 16)
+    stroke(f, T.accent, 1.5, 0.3)
+    gradient(f, T.panelHi, T.panel, 90)
+
+    -- header
+    local header = Instance.new("Frame")
+    header.Size = UDim2.new(1, 0, 0, 44)
+    header.BackgroundTransparency = 1
+    header.Active = true
+    header.ZIndex = 26
+    header.Parent = f
+
+    local dot = mkDot(header, 8, T.accent)
+    dot.Position = UDim2.new(0, 14, 0.5, -4)
+    dot.ZIndex = 27
+    stroke(dot, T.accentLt, 2, 0.4)
+    task.spawn(function()
+        while dot.Parent do
+            tween(dot, TWEEN_LOOP, { BackgroundTransparency = 0.45 })
+            task.wait(2.4)
+            if not dot.Parent then break end
+            tween(dot, TWEEN_LOOP, { BackgroundTransparency = 0 })
+            task.wait(2.4)
+        end
+    end)
+
+    local title = mkLabel(header, "FLY", 30, 8, 100, 18, 13, T.text, true)
+    title.ZIndex = 27
+    local subtitle = mkLabel(header, "active", 30, 24, 100, 12, 9, T.accentLt, false)
+    subtitle.ZIndex = 27
+
+    local closeFly = Instance.new("TextButton")
+    closeFly.Size = UDim2.new(0, 26, 0, 26)
+    closeFly.AnchorPoint = Vector2.new(1, 0.5)
+    closeFly.Position = UDim2.new(1, -12, 0.5, 0)
+    closeFly.BackgroundTransparency = 1
+    closeFly.Text = ""
+    closeFly.AutoButtonColor = false
+    closeFly.Active = true
+    closeFly.ZIndex = 27
+    closeFly.Parent = header
+    corner(closeFly, 13)
+    local closeFlyIcon = Icons.x(closeFly, 11, T.sub)
+    closeFlyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    closeFlyIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+    closeFlyIcon.ZIndex = 28
+    closeFly.MouseEnter:Connect(function()
+        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.elem })
+        for _, ch in ipairs(closeFlyIcon:GetChildren()) do
+            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.err }) end
+        end
+    end)
+    closeFly.MouseLeave:Connect(function()
+        tween(closeFly, TWEEN_FAST, { BackgroundColor3 = T.panelHi })
+        for _, ch in ipairs(closeFlyIcon:GetChildren()) do
+            if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
+        end
+    end)
+    closeFly.MouseButton1Click:Connect(function()
+        -- fecha só a janela (mantém fly ativo)
+        flyPanelOpen = false
+        tween(f, TWEEN_FAST, { BackgroundTransparency = 1 }).Completed:Connect(function()
+            f.Visible = false
+            f.BackgroundTransparency = 0
+        end)
+    end)
+    pressScale(closeFly, 3)
+
+    local hdrLine = Instance.new("Frame")
+    hdrLine.Size = UDim2.new(1, -28, 0, 1)
+    hdrLine.Position = UDim2.new(0, 14, 0, 44)
+    hdrLine.BackgroundColor3 = T.border
+    hdrLine.BorderSizePixel = 0
+    hdrLine.ZIndex = 26
+    hdrLine.Parent = f
+    gradient(hdrLine, T.accent, T.border, 0)
+
+    -- Row: speed
+    local speedRow = Instance.new("Frame")
+    speedRow.Size = UDim2.new(1, -28, 0, 70)
+    speedRow.Position = UDim2.new(0, 14, 0, 54)
+    speedRow.BackgroundColor3 = T.elem
+    speedRow.BorderSizePixel = 0
+    speedRow.ZIndex = 26
+    speedRow.Parent = f
+    corner(speedRow, 12)
+    stroke(speedRow, T.border, 1)
+
+    local speedLbl = mkLabel(speedRow, "speed", 12, 8, 80, 14, 10, T.sub, false)
+    speedLbl.ZIndex = 27
+
+    local function mkSmallBtn(parent, x, label, onClick)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(0, 36, 0, 36)
+        b.Position = UDim2.new(0, x, 0.5, 6)
+        b.BackgroundColor3 = T.input
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.Active = true
+        b.ZIndex = 27
+        b.Parent = parent
+        corner(b, 10)
+        local bs = stroke(b, T.border, 1)
+        local icon = Instance.new("TextLabel")
+        icon.Size = UDim2.new(1, 0, 1, 0)
+        icon.BackgroundTransparency = 1
+        icon.Text = label
+        icon.TextColor3 = T.accentLt
+        icon.Font = T.fontBold
+        icon.TextSize = 18
+        icon.ZIndex = 28
+        icon.Parent = b
+        b.MouseEnter:Connect(function()
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
+            tween(bs, TWEEN_FAST, { Color = T.accentDk })
+        end)
+        b.MouseLeave:Connect(function()
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
+            tween(bs, TWEEN_FAST, { Color = T.border })
+        end)
+        pressScale(b, 3)
+        b.MouseButton1Click:Connect(onClick)
+        return b
+    end
+
+    local minusBtn = mkSmallBtn(speedRow, 12, "−", function()
+        flyMineHandler()
+        if flySpeedLabel then
+            flySpeedLabel.Text = tostring(speeds)
+            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 22 })
+            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 18 }) end)
+        end
+        if activeFeatures.Fly and speeds == 1 then
+            showToast("speed = 1 (min)", true)
+        end
+    end)
+    minusBtn.Position = UDim2.new(0, 12, 0, 26)
+
+    flySpeedLabel = Instance.new("TextLabel")
+    flySpeedLabel.Size = UDim2.new(1, -96, 0, 30)
+    flySpeedLabel.Position = UDim2.new(0, 52, 0, 28)
+    flySpeedLabel.BackgroundColor3 = T.input
+    flySpeedLabel.BorderSizePixel = 0
+    flySpeedLabel.Text = tostring(speeds)
+    flySpeedLabel.TextColor3 = T.text
+    flySpeedLabel.Font = T.fontBold
+    flySpeedLabel.TextSize = 18
+    flySpeedLabel.ZIndex = 27
+    flySpeedLabel.Parent = speedRow
+    corner(flySpeedLabel, 8)
+    stroke(flySpeedLabel, T.border, 1)
+
+    local plusBtn = mkSmallBtn(speedRow, 166, "+", function()
+        flyPlusHandler()
+        if flySpeedLabel then
+            flySpeedLabel.Text = tostring(speeds)
+            tween(flySpeedLabel, TWEEN_ELAST, { TextSize = 22 })
+            task.delay(0.16, function() tween(flySpeedLabel, TWEEN_FAST, { TextSize = 18 }) end
+            )
+        end
+    end)
+    plusBtn.Position = UDim2.new(0, 166, 0, 26)
+
+    -- Row: altitude
+    local altRow = Instance.new("Frame")
+    altRow.Size = UDim2.new(1, -28, 0, 70)
+    altRow.Position = UDim2.new(0, 14, 0, 134)
+    altRow.BackgroundColor3 = T.elem
+    altRow.BorderSizePixel = 0
+    altRow.ZIndex = 26
+    altRow.Parent = f
+    corner(altRow, 12)
+    stroke(altRow, T.border, 1)
+
+    local altLbl = mkLabel(altRow, "altitude", 12, 8, 80, 14, 10, T.sub, false)
+    altLbl.ZIndex = 27
+
+    local function mkAltBtn(x, label, holdStart, holdStop)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(0, 80, 0, 36)
+        b.Position = UDim2.new(0, x, 0, 26)
+        b.BackgroundColor3 = T.input
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.Active = true
+        b.ZIndex = 27
+        b.Parent = altRow
+        corner(b, 10)
+        local bs = stroke(b, T.border, 1)
+        local icon = Instance.new("TextLabel")
+        icon.Size = UDim2.new(1, 0, 1, 0)
+        icon.BackgroundTransparency = 1
+        icon.Text = label
+        icon.TextColor3 = T.accentLt
+        icon.Font = T.fontBold
+        icon.TextSize = 15
+        icon.ZIndex = 28
+        icon.Parent = b
+
+        local held = false
+        local function start(input)
+            if input and input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+            if held then return end
+            held = true
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.accent })
+            tween(bs, TWEEN_FAST, { Color = T.accentDk })
+            tween(icon, TWEEN_FAST, { TextColor3 = T.bg })
+            holdStart()
+        end
+        local function stop()
+            if not held then return end
+            held = false
+            tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
+            tween(bs, TWEEN_FAST, { Color = T.border })
+            tween(icon, TWEEN_FAST, { TextColor3 = T.accentLt })
+            holdStop()
+        end
+        b.InputBegan:Connect(start)
+        b.InputEnded:Connect(stop)
+        b.MouseLeave:Connect(stop)
+        pressScale(b, 3)
+        return b
+    end
+
+    mkAltBtn(12, "↑ UP",
+        function() flyUpHoldStart() end,
+        function() flyUpHoldStop() end
+    )
+    mkAltBtn(128, "↓ DOWN",
+        function() flyDownHoldStart() end,
+        function() flyDownHoldStop() end
+    )
+
+    -- footer
+    local foot = mkLabel(f, "drag header to move", 14, 210, 200, 14, 8, T.subDim, false)
+    foot.ZIndex = 27
+    foot.TextXAlignment = Enum.TextXAlignment.Center
+    foot.Position = UDim2.new(0, 14, 0, 208)
+    foot.Size = UDim2.new(1, -28, 0, 14)
+
+    -- drag pelo header
+    header.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        S.dragging.fly = true
+        S.dragging.flyStart = input.Position
+        S.dragging.flyStartPos = f.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then S.dragging.fly = false end
+        end)
+    end)
+
+    -- hover no frame (visual)
+    f.MouseEnter:Connect(function()
+        tween(f, TWEEN_FAST, { BackgroundColor3 = T.panelHi })
+    end)
+    f.MouseLeave:Connect(function()
+        tween(f, TWEEN_FAST, { BackgroundColor3 = T.panel })
+    end)
+
+    return f
+end
+
+-- ─── Abrir/fechar janela Fly ─────────────────────────────────────
+local function openFlyPanel()
+    local f = buildFlyPanel()
+    if flyPanelOpen then return end
+    flyPanelOpen = true
+
+    -- posiciona: à direita do painel principal (desktop), abaixo (mobile)
+    local vp = S.vpSize
+    if vp.X >= 900 then
+        local pw = panel.Size.X.Offset
+        local ph = panel.Size.Y.Offset
+        local px = panel.Position.X.Offset
+        local py = panel.Position.Y.Offset
+        local fx = vp.X / 2 + px + pw / 2 + 16
+        local fy = vp.Y / 2 + py - 115
+        -- clamp
+        fx = math.clamp(fx, 16, vp.X - 220 - 16)
+        fy = math.clamp(fy, 16, vp.Y - 230 - 16)
+        f.Position = UDim2.new(0, fx, 0, fy)
+    else
+        local vpY = vp.Y
+        f.Position = UDim2.new(0.5, 0, 0, vpY - 250)
+    end
+
+    if flySpeedLabel then flySpeedLabel.Text = tostring(speeds) end
+
+    f.Size = UDim2.new(0, 220 * 0.92, 0, 230 * 0.92)
+    f.BackgroundTransparency = 1
+    f.Visible = true
+    tween(f, TWEEN_POP, { Size = UDim2.new(0, 220, 0, 230), BackgroundTransparency = 0 })
+end
+
+local function closeFlyPanel()
+    if not flyPanel or not flyPanelOpen then return end
+    flyPanelOpen = false
+    local t = tween(flyPanel, TWEEN_FAST, {
+        Size = UDim2.new(0, 220 * 0.9, 0, 230 * 0.9),
+        BackgroundTransparency = 1,
+    })
+    t.Completed:Connect(function()
+        if not flyPanelOpen then
+            flyPanel.Visible = false
+            flyPanel.BackgroundTransparency = 0
+        end
+    end)
+end
+
+-- ─── Handler do TOGGLE (idêntico ao "onof" original) ─────────────
+local function flyToggleHandler()
+    if nowe == true then
+        nowe = false
+
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Running,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,true)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming,true)
+        speaker.Character.Humanoid:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
+    else
+        nowe = true
+
+        for i = 1, speeds do
+            spawn(function()
+                local hb = game:GetService("RunService").Heartbeat
+                tpwalking = true
+                local chr = game.Players.LocalPlayer.Character
+                local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+                while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+                    if hum.MoveDirection.Magnitude > 0 then
+                        chr:TranslateBy(hum.MoveDirection)
+                    end
+                end
+            end)
+        end
+        game.Players.LocalPlayer.Character.Animate.Disabled = true
+        local Char = game.Players.LocalPlayer.Character
+        local Hum = Char:FindFirstChildOfClass("Humanoid") or Char:FindFirstChildOfClass("AnimationController")
+
+        for i,v in next, Hum:GetPlayingAnimationTracks() do
+            v:AdjustSpeed(0)
+        end
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Running,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,false)
+        speaker.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming,false)
+        speaker.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Swimming)
+    end
+
+    if game:GetService("Players").LocalPlayer.Character:FindFirstChildOfClass("Humanoid").RigType == Enum.HumanoidRigType.R6 then
+        local plr2 = game.Players.LocalPlayer
+        local torso = plr2.Character.Torso
+        local flying = true
+        local deb = true
+        local ctrl = {f = 0, b = 0, l = 0, r = 0}
+        local lastctrl = {f = 0, b = 0, l = 0, r = 0}
+        local maxspeed = 50
+        local speed = 0
+
+        local bg = Instance.new("BodyGyro", torso)
+        bg.P = 9e4
+        bg.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+        bg.cframe = torso.CFrame
+        local bv = Instance.new("BodyVelocity", torso)
+        bv.velocity = Vector3.new(0,0.1,0)
+        bv.maxForce = Vector3.new(9e9, 9e9, 9e9)
+        if nowe == true then
+            plr2.Character.Humanoid.PlatformStand = true
+        end
+        while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
+            game:GetService("RunService").RenderStepped:Wait()
+
+            if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
+                speed = speed+.5+(speed/maxspeed)
+                if speed > maxspeed then
+                    speed = maxspeed
+                end
+            elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
+                speed = speed-1
+                if speed < 0 then
+                    speed = 0
+                end
+            end
+            if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
+                bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+                lastctrl = {f = ctrl.f, b = ctrl.b, l = ctrl.l, r = ctrl.r}
+            elseif (ctrl.l + ctrl.r) == 0 and (ctrl.f + ctrl.b) == 0 and speed ~= 0 then
+                bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (lastctrl.f+lastctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(lastctrl.l+lastctrl.r,(lastctrl.f+lastctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+            else
+                bv.velocity = Vector3.new(0,0,0)
+            end
+            bg.cframe = game.Workspace.CurrentCamera.CoordinateFrame * CFrame.Angles(-math.rad((ctrl.f+ctrl.b)*50*speed/maxspeed),0,0)
+        end
+        ctrl = {f = 0, b = 0, l = 0, r = 0}
+        lastctrl = {f = 0, b = 0, l = 0, r = 0}
+        speed = 0
+        bg:Destroy()
+        bv:Destroy()
+        plr2.Character.Humanoid.PlatformStand = false
+        game.Players.LocalPlayer.Character.Animate.Disabled = false
+        tpwalking = false
+    else
+        local plr2 = game.Players.LocalPlayer
+        local UpperTorso = plr2.Character.UpperTorso
+        local flying = true
+        local deb = true
+        local ctrl = {f = 0, b = 0, l = 0, r = 0}
+        local lastctrl = {f = 0, b = 0, l = 0, r = 0}
+        local maxspeed = 50
+        local speed = 0
+
+        local bg = Instance.new("BodyGyro", UpperTorso)
+        bg.P = 9e4
+        bg.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+        bg.cframe = UpperTorso.CFrame
+        local bv = Instance.new("BodyVelocity", UpperTorso)
+        bv.velocity = Vector3.new(0,0.1,0)
+        bv.maxForce = Vector3.new(9e9, 9e9, 9e9)
+        if nowe == true then
+            plr2.Character.Humanoid.PlatformStand = true
+        end
+        while nowe == true or game:GetService("Players").LocalPlayer.Character.Humanoid.Health == 0 do
+            wait()
+
+            if ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0 then
+                speed = speed+.5+(speed/maxspeed)
+                if speed > maxspeed then
+                    speed = maxspeed
+                end
+            elseif not (ctrl.l + ctrl.r ~= 0 or ctrl.f + ctrl.b ~= 0) and speed ~= 0 then
+                speed = speed-1
+                if speed < 0 then
+                    speed = 0
+                end
+            end
+            if (ctrl.l + ctrl.r) ~= 0 or (ctrl.f + ctrl.b) ~= 0 then
+                bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (ctrl.f+ctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(ctrl.l+ctrl.r,(ctrl.f+ctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+                lastctrl = {f = ctrl.f, b = ctrl.b, l = ctrl.l, r = ctrl.r}
+            elseif (ctrl.l + ctrl.r) == 0 and (ctrl.f + ctrl.b) == 0 and speed ~= 0 then
+                bv.velocity = ((game.Workspace.CurrentCamera.CoordinateFrame.lookVector * (lastctrl.f+lastctrl.b)) + ((game.Workspace.CurrentCamera.CoordinateFrame * CFrame.new(lastctrl.l+lastctrl.r,(lastctrl.f+lastctrl.b)*.2,0).p) - game.Workspace.CurrentCamera.CoordinateFrame.p))*speed
+            else
+                bv.velocity = Vector3.new(0,0,0)
+            end
+            bg.cframe = game.Workspace.CurrentCamera.CoordinateFrame * CFrame.Angles(-math.rad((ctrl.f+ctrl.b)*50*speed/maxspeed),0,0)
+        end
+        ctrl = {f = 0, b = 0, l = 0, r = 0}
+        lastctrl = {f = 0, b = 0, l = 0, r = 0}
+        speed = 0
+        bg:Destroy()
+        bv:Destroy()
+        plr2.Character.Humanoid.PlatformStand = false
+        game.Players.LocalPlayer.Character.Animate.Disabled = false
+        tpwalking = false
+    end
+end
+
+-- ─── Handlers de + / − (idêntico ao plus/mine original) ──────────
+function flyPlusHandler()
+    speeds = speeds + 1
+    if nowe == true then
+        tpwalking = false
+        for i = 1, speeds do
+            spawn(function()
+                local hb = game:GetService("RunService").Heartbeat
+                tpwalking = true
+                local chr = game.Players.LocalPlayer.Character
+                local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+                while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+                    if hum.MoveDirection.Magnitude > 0 then
+                        chr:TranslateBy(hum.MoveDirection)
+                    end
+                end
+            end)
+        end
+    end
+end
+
+function flyMineHandler()
+    if speeds == 1 then
+        return
+    else
+        speeds = speeds - 1
+        if nowe == true then
+            tpwalking = false
+            for i = 1, speeds do
+                spawn(function()
+                    local hb = game:GetService("RunService").Heartbeat
+                    tpwalking = true
+                    local chr = game.Players.LocalPlayer.Character
+                    local hum = chr and chr:FindFirstChildWhichIsA("Humanoid")
+                    while tpwalking and hb:Wait() and chr and hum and hum.Parent do
+                        if hum.MoveDirection.Magnitude > 0 then
+                            chr:TranslateBy(hum.MoveDirection)
+                        end
+                    end
+                end)
+            end
+        end
+    end
+end
+
+-- ─── Handlers de UP/DOWN (idêntico ao "up"/"down" original) ──────
+-- os handlers originais usam MouseButton1Down -> cria conexão MouseEnter
+-- que loopa enquanto o cursor está sobre o botão. Preservado literal.
+local flyUpConn, flyDownConn
+
+function flyUpHoldStart()
+    if flyUpConn then flyUpConn:Disconnect() end
+    flyUpConn = task.spawn(function()
+        while flyUpConn do
+            wait()
+            local c = plr.Character
+            if c and c:FindFirstChild("HumanoidRootPart") then
+                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,1,0)
+            end
+        end
+    end)
+end
+
+function flyUpHoldStop()
+    if flyUpConn then
+        if typeof(flyUpConn) == "thread" then task.cancel(flyUpConn) end
+        flyUpConn = nil
+    end
+end
+
+function flyDownHoldStart()
+    if flyDownConn then flyDownConn:Disconnect() end
+    flyDownConn = task.spawn(function()
+        while flyDownConn do
+            wait()
+            local c = plr.Character
+            if c and c:FindFirstChild("HumanoidRootPart") then
+                c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame * CFrame.new(0,-1,0)
+            end
+        end
+    end)
+end
+
+function flyDownHoldStop()
+    if flyDownConn then
+        if typeof(flyDownConn) == "thread" then task.cancel(flyDownConn) end
+        flyDownConn = nil
+    end
+end
+
+-- ─── Drag da janela Fly ──────────────────────────────────────────
+UserInputService.InputChanged:Connect(function(input)
+    if not S.dragging.fly then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    local d = input.Position - S.dragging.flyStart
+    local vp = S.vpSize
+    if vp.X <= 0 or not flyPanel then return end
+    local fw = flyPanel.Size.X.Offset
+    local fh = flyPanel.Size.Y.Offset
+    local baseX = S.dragging.flyStartPos.X.Scale * vp.X + S.dragging.flyStartPos.X.Offset
+    local baseY = S.dragging.flyStartPos.Y.Scale * vp.Y + S.dragging.flyStartPos.Y.Offset
+    local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
+    local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
+    flyPanel.Position = UDim2.new(0, nx, 0, ny)
+end)
+
+-- ─── CharacterAdded do Fly (reset ao morrer) ─────────────────────
+plr.CharacterAdded:Connect(function(newChar)
+    task.wait(0.7)
+    if plr.Character then
+        local h = plr.Character:FindFirstChildWhichIsA("Humanoid")
+        if h then h.PlatformStand = false end
+        local an = plr.Character:FindFirstChild("Animate")
+        if an then an.Disabled = false end
+    end
+end)
+
+-- ─── Registro do card Fly na aba Misc ────────────────────────────
+local Fly = Tabs.Misc:AddToggle("Fly", {
+    Title = "Fly",
+    Default = false,
+    Description = "free flight · WASD · +panel",
+    Icon = Icons.fly,
+})
+
+Fly:OnChanged(function()
+    if Options.Fly.Value then
+        flyToggleHandler()
+        task.wait(0.05)
+        openFlyPanel()
+        showToast("fly · activated")
+    else
+        flyToggleHandler()
+        closeFlyPanel()
+        showToast("fly · deactivated")
     end
 end)
