@@ -23,6 +23,24 @@ local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
 
+-- textos padronizados (separador único " · ", reticências U+2026)
+local TXT = {
+    splashStarting   = "starting…",
+    splashLoading    = "loading " .. GAME .. " modules…",
+    splashSyncing    = "syncing…",
+    splashReady      = "ready",
+    dedicated        = "dedicated to " .. GAME,
+    subtitle         = "by " .. HANDLE .. " · " .. VERSION,
+    idle             = "idle",
+    activeFmt        = "%d / %d active",
+    enabled          = "enabled",
+    disabled         = "disabled",
+    clickToRun       = "click to run",
+    metricsFmt       = "%d fps · %s",
+    metricsNoPing    = "-- ms",
+    toastReady       = BRAND .. " " .. VERSION .. " · ready",
+}
+
 -- ═══════════════ THEME · TOXIC ═══════════════
 local T = {
     bg         = Color3.fromRGB(12, 14, 18),
@@ -203,17 +221,19 @@ do
         return f
     end
 
+    -- Misc: 3 linhas + 3 dots alinhados (dots na mesma coluna, à esquerda das barras)
     function Icons.misc(parent, size, color)
         local f = base(parent, size)
         for i = 0, 2 do
-            bar(f, size * 0.15, size * (0.25 + i * 0.22), size * 0.7, 1.6, color)
+            local y = size * (0.24 + i * 0.24)
             local dot = Instance.new("Frame")
-            dot.Size = UDim2.new(0, size * 0.2, 0, size * 0.2)
-            dot.Position = UDim2.new(0, size * (0.05 + i * 0.28), 0, size * (0.18 + i * 0.22))
+            dot.Size = UDim2.new(0, size * 0.16, 0, size * 0.16)
+            dot.Position = UDim2.new(0, size * 0.12, 0, y - size * 0.02)
             dot.BackgroundColor3 = color
             dot.BorderSizePixel = 0
             dot.Parent = f
-            corner(dot, size * 0.1)
+            corner(dot, size * 0.08)
+            bar(f, size * 0.38, y + size * 0.06, size * 0.5, 1.6, color)
         end
         return f
     end
@@ -334,14 +354,20 @@ do
     -- Instant Collect: raio
     function Icons.instant(parent, size, color)
         local f = base(parent, size)
-        local l1 = bar(f, size * 0.42, size * 0.15, size * 0.18, 2, color)
+        local l1 = Instance.new("Frame")
         l1.Size = UDim2.new(0, size * 0.16, 0, size * 0.35)
-        l1.Rotation = 25
         l1.Position = UDim2.new(0, size * 0.42, 0, size * 0.15)
-        local l2 = bar(f, size * 0.5, size * 0.42, size * 0.18, 2, color)
+        l1.BackgroundColor3 = color
+        l1.BorderSizePixel = 0
+        l1.Rotation = 25
+        l1.Parent = f
+        local l2 = Instance.new("Frame")
         l2.Size = UDim2.new(0, size * 0.16, 0, size * 0.42)
-        l2.Rotation = -25
         l2.Position = UDim2.new(0, size * 0.48, 0, size * 0.42)
+        l2.BackgroundColor3 = color
+        l2.BorderSizePixel = 0
+        l2.Rotation = -25
+        l2.Parent = f
         return f
     end
 
@@ -382,18 +408,24 @@ do
         return f
     end
 
-    -- Safe Zone: escudo
+    -- Safe Zone: escudo (retângulo superior + ponta inferior)
     function Icons.safe(parent, size, color)
         local f = base(parent, size)
-        local s = Instance.new("Frame")
-        s.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
-        s.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
-        s.BackgroundTransparency = 1
-        s.Parent = f
-        corner(s, size * 0.1)
-        stroke(s, color, 1.6)
-        bar(f, size * 0.4, size * 0.46, size * 0.2, 2, color)
-        bar(f, size * 0.5 - 1, size * 0.38, 2, size * 0.24, color)
+        local top = Instance.new("Frame")
+        top.Size = UDim2.new(0, size * 0.5, 0, size * 0.34)
+        top.Position = UDim2.new(0, size * 0.25, 0, size * 0.18)
+        top.BackgroundTransparency = 1
+        top.Parent = f
+        corner(top, size * 0.08)
+        stroke(top, color, 1.6)
+        local tip = Instance.new("Frame")
+        tip.Size = UDim2.new(0, size * 0.36, 0, size * 0.36)
+        tip.Position = UDim2.new(0, size * 0.32, 0, size * 0.44)
+        tip.BackgroundTransparency = 1
+        tip.Parent = f
+        corner(tip, size * 0.06)
+        stroke(tip, color, 1.6)
+        tip.Rotation = 45
         return f
     end
 
@@ -418,18 +450,18 @@ do
         return f
     end
 
-    -- Items ESP: olho + item
+    -- Items ESP: olho (oval + pupila)
     function Icons.espItem(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.7, 0, size * 0.4)
-        c.Position = UDim2.new(0, size * 0.15, 0, size * 0.3)
-        c.BackgroundTransparency = 1
-        c.Parent = f
-        corner(c, size * 0.2)
-        stroke(c, color, 1.5)
-        local d = mkDot(f, size * 0.22, color)
-        d.Position = UDim2.new(0, size * 0.39, 0, size * 0.39)
+        local eye = Instance.new("Frame")
+        eye.Size = UDim2.new(0, size * 0.7, 0, size * 0.42)
+        eye.Position = UDim2.new(0, size * 0.15, 0, size * 0.29)
+        eye.BackgroundTransparency = 1
+        eye.Parent = f
+        corner(eye, size * 0.21)
+        stroke(eye, color, 1.6)
+        local pupil = mkDot(f, size * 0.2, color)
+        pupil.Position = UDim2.new(0, size * 0.4, 0, size * 0.4)
         return f
     end
 
@@ -478,36 +510,51 @@ do
         return f
     end
 
-    -- Inf Stamina: coração
+    -- Inf Stamina: coração de verdade (dois círculos + ponta inferior)
     function Icons.stamina(parent, size, color)
         local f = base(parent, size)
         local c1 = Instance.new("Frame")
-        c1.Size = UDim2.new(0, size * 0.4, 0, size * 0.4)
-        c1.Position = UDim2.new(0, size * 0.14, 0, size * 0.28)
+        c1.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
+        c1.Position = UDim2.new(0, size * 0.10, 0, size * 0.18)
         c1.BackgroundTransparency = 1
         c1.Parent = f
-        corner(c1, size * 0.2)
-        stroke(c1, color, 1.5)
+        corner(c1, size * 0.21)
+        stroke(c1, color, 1.6)
         local c2 = c1:Clone()
-        c2.Position = UDim2.new(0, size * 0.46, 0, size * 0.28)
+        c2.Position = UDim2.new(0, size * 0.48, 0, size * 0.18)
         c2.Parent = f
+        -- ponta inferior (losango achatado)
+        local tip = Instance.new("Frame")
+        tip.Size = UDim2.new(0, size * 0.44, 0, size * 0.44)
+        tip.Position = UDim2.new(0, size * 0.28, 0, size * 0.42)
+        tip.BackgroundTransparency = 1
+        tip.Parent = f
+        corner(tip, size * 0.08)
+        stroke(tip, color, 1.6)
+        tip.Rotation = 45
         return f
     end
 
-    -- Inf Inventory: mochila/grade
+    -- Inf Inventory: mochila (corpo + alça superior)
     function Icons.inventory(parent, size, color)
         local f = base(parent, size)
-        local grid = Instance.new("Frame")
-        grid.Size = UDim2.new(0, size * 0.7, 0, size * 0.7)
-        grid.Position = UDim2.new(0, size * 0.15, 0, size * 0.15)
-        grid.BackgroundTransparency = 1
-        grid.Parent = f
-        corner(grid, size * 0.08)
-        stroke(grid, color, 1.5)
-        for i = 0, 1 do
-            bar(f, size * (0.25 + i * 0.28), size * 0.3, 2, size * 0.4, color)
-            bar(f, size * 0.3, size * (0.3 + i * 0.28), size * 0.4, 2, color)
-        end
+        local body = Instance.new("Frame")
+        body.Size = UDim2.new(0, size * 0.56, 0, size * 0.5)
+        body.Position = UDim2.new(0, size * 0.22, 0, size * 0.34)
+        body.BackgroundTransparency = 1
+        body.Parent = f
+        corner(body, size * 0.1)
+        stroke(body, color, 1.6)
+        -- alça
+        local strap = Instance.new("Frame")
+        strap.Size = UDim2.new(0, size * 0.28, 0, size * 0.18)
+        strap.Position = UDim2.new(0, size * 0.36, 0, size * 0.22)
+        strap.BackgroundTransparency = 1
+        strap.Parent = f
+        corner(strap, size * 0.09)
+        stroke(strap, color, 1.6)
+        -- zíper
+        bar(f, size * 0.32, size * 0.56, size * 0.36, 1.6, color)
         return f
     end
 end
@@ -613,7 +660,8 @@ local function showToast(msg, isErr)
     toastText.TextColor3 = isErr and T.err or T.text
     if toastIcon then toastIcon:Destroy() end
     toastIcon = isErr and Icons.x(toast, 10, T.err) or Icons.check(toast, 10, T.ok)
-    toastIcon.Position = UDim2.new(0, 12, 0.5, -5)
+    toastIcon.AnchorPoint = Vector2.new(0, 0.5)
+    toastIcon.Position = UDim2.new(0, 12, 0.5, 0)
     toastIcon.ZIndex = 22
     toastIcon.Size = UDim2.new(0, 0, 0, 0)
     tween(toastIcon, TWEEN_POP, { Size = UDim2.new(0, 10, 0, 10) })
@@ -744,7 +792,7 @@ local splashSub = Instance.new("TextLabel")
 splashSub.Size = UDim2.new(1, 0, 0, 14)
 splashSub.Position = UDim2.new(0, 0, 0.58, 32)
 splashSub.BackgroundTransparency = 1
-splashSub.Text = "dedicated for " .. GAME
+splashSub.Text = TXT.dedicated
 splashSub.TextColor3 = T.accentLt
 splashSub.Font = T.font
 splashSub.TextSize = 10
@@ -774,7 +822,7 @@ gradient(barFill, T.accentLt, T.accent, 0)
 local barGlow = Instance.new("Frame")
 barGlow.Size = UDim2.new(0, 8, 0, 8)
 barGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-barGlow.Position = UDim2.new(0, 0, 0.5, 0)
+barGlow.Position = UDim2.new(1, 0, 0.5, 0)
 barGlow.BackgroundColor3 = T.accentLt
 barGlow.BorderSizePixel = 0
 barGlow.ZIndex = 104
@@ -787,7 +835,7 @@ splashStatus.Size = UDim2.new(0, 180, 0, 14)
 splashStatus.AnchorPoint = Vector2.new(0.5, 0.5)
 splashStatus.Position = UDim2.new(0.5, 0, 0.89, 0)
 splashStatus.BackgroundTransparency = 1
-splashStatus.Text = "starting…"
+splashStatus.Text = TXT.splashStarting
 splashStatus.TextColor3 = T.subDim
 splashStatus.Font = T.font
 splashStatus.TextSize = 10
@@ -819,10 +867,10 @@ task.spawn(function()
 end)
 
 local statusMessages = {
-    [0]    = "starting…",
-    [0.35] = "loading " .. GAME .. " modules…",
-    [0.7]  = "syncing…",
-    [0.95] = "ready",
+    [0]    = TXT.splashStarting,
+    [0.35] = TXT.splashLoading,
+    [0.7]  = TXT.splashSyncing,
+    [0.95] = TXT.splashReady,
 }
 local lastStatus = ""
 
@@ -883,7 +931,7 @@ floatGlyph.ZIndex = 31
 floatGlyph.Parent = floatBtn
 
 local floatDot = mkDot(gui, 10, T.accent)
-floatDot.Position = UDim2.new(0, 54, 0.5, 16)
+floatDot.Position = UDim2.new(0, 57, 0.5, 17)
 floatDot.ZIndex = 32
 stroke(floatDot, T.panel, 2)
 
@@ -899,8 +947,14 @@ end)
 
 local function pulseFloatBtn()
     tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 54, 0, 54) })
+    if floatDot.Visible then
+        tween(floatDot, TWEEN_POP, { Position = UDim2.new(0, 60, 0.5, 20) })
+    end
     task.delay(0.16, function()
         tween(floatBtn, TWEEN_FAST, { Size = UDim2.new(0, 48, 0, 48) })
+        if floatDot.Visible then
+            tween(floatDot, TWEEN_FAST, { Position = UDim2.new(0, 57, 0.5, 17) })
+        end
     end)
 end
 
@@ -927,7 +981,7 @@ UserInputService.InputChanged:Connect(function(input)
         local nx = math.clamp(baseX + d.X, 0, vp.X - 48)
         local ny = math.clamp(baseY + d.Y, 0, vp.Y - 48)
         floatBtn.Position = UDim2.new(0, nx, 0, ny)
-        floatDot.Position = UDim2.new(0, nx + 38, 0, ny + 40)
+        floatDot.Position = UDim2.new(0, nx + 41, 0, ny + 41)
     end
 end)
 
@@ -1113,7 +1167,7 @@ headerLogoGlyph.Parent = headerLogo
 
 local brandLabel = mkLabel(panel, BRAND, 70, 12, 200, 24, 20, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 70, 40, 260, 14, 10, T.subDim, false)
+local subLabel = mkLabel(panel, TXT.subtitle, 70, 40, 260, 14, 10, T.subDim, false)
 subLabel.ZIndex = 12
 
 -- game badge
@@ -1143,15 +1197,6 @@ headerLine.BorderSizePixel = 0
 headerLine.ZIndex = 14
 headerLine.Parent = panel
 gradient3(headerLine, T.panel, T.accent, T.panel, 0)
-task.spawn(function()
-    while headerLine.Parent do
-        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.3 })
-        task.wait(2.4)
-        if not headerLine.Parent then break end
-        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.75 })
-        task.wait(2.4)
-    end
-end)
 
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 30)
@@ -1171,13 +1216,11 @@ closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 closeIcon.ZIndex = 21
 
 closeBtn.MouseEnter:Connect(function()
-    tween(closeBtn, TWEEN_FAST, { BackgroundColor3 = T.elem })
     for _, f in ipairs(closeIcon:GetChildren()) do
         if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.err }) end
     end
 end)
 closeBtn.MouseLeave:Connect(function()
-    tween(closeBtn, TWEEN_FAST, { BackgroundColor3 = T.panel })
     for _, f in ipairs(closeIcon:GetChildren()) do
         if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
     end
@@ -1248,18 +1291,18 @@ metricsDot.Position = UDim2.new(0, 22, 1, -22)
 metricsDot.ZIndex = 15
 local metricsDotHalo = stroke(metricsDot, T.accentLt, 2, 0.7)
 
-local metricsLabel = mkLabel(panel, "0 fps  ·  -- ms", 34, 0, 240, 16, 10, T.subDim, false)
+local metricsLabel = mkLabel(panel, string.format(TXT.metricsFmt, 0, TXT.metricsNoPing), 34, 0, 240, 16, 10, T.subDim, false)
 metricsLabel.Position = UDim2.new(0, 34, 1, -28)
 metricsLabel.ZIndex = 15
 
-local activeCount = mkLabel(panel, "0 / 0 active", 0, 0, 140, 16, 10, T.subDim, false)
+local activeCount = mkLabel(panel, string.format(TXT.activeFmt, 0, 0), 0, 0, 140, 16, 10, T.subDim, false)
 activeCount.AnchorPoint = Vector2.new(0.5, 1)
 activeCount.Position = UDim2.new(0.5, 0, 1, -28)
 activeCount.Size = UDim2.new(0, 140, 0, 16)
 activeCount.TextXAlignment = Enum.TextXAlignment.Center
 activeCount.ZIndex = 15
 
-local statusLabel = mkLabel(panel, "no feature active", 0, 0, 200, 16, 9, T.subDim, false)
+local statusLabel = mkLabel(panel, TXT.idle, 0, 0, 200, 16, 9, T.subDim, false)
 statusLabel.AnchorPoint = Vector2.new(1, 1)
 statusLabel.Position = UDim2.new(1, -22, 1, -28)
 statusLabel.Size = UDim2.new(0, 200, 0, 16)
@@ -1278,15 +1321,15 @@ local function updateStatusLabel()
     end
     table.sort(active)
 
-    activeCount.Text = string.format("%d / %d active", #active, totalToggles)
+    activeCount.Text = string.format(TXT.activeFmt, #active, totalToggles)
     if #active == 0 then
         activeCount.TextColor3 = T.subDim
-        statusLabel.Text = "no feature active"
+        statusLabel.Text = TXT.idle
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.subDim })
     else
         activeCount.TextColor3 = T.accentLt
         local txt = table.concat(active, ", ")
-        if #txt > 28 then txt = table.concat(active, ", "):sub(1, 28) .. "…" end
+        if #txt > 28 then txt = txt:sub(1, 28) .. "…" end
         statusLabel.Text = txt
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.accentLt })
     end
@@ -1337,7 +1380,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
     if hint and hint ~= "" then
         mkLabel(row, hint, 64, 36, w - 120, 14, 9, T.subDim, false).ZIndex = 16
     end
-    local stateLbl = mkLabel(row, initial and "enabled" or "disabled", 64, 56, w - 120, 12, 8, initial and T.accentLt or T.subDim, false)
+    local stateLbl = mkLabel(row, initial and TXT.enabled or TXT.disabled, 64, 56, w - 120, 12, 8, initial and T.accentLt or T.subDim, false)
     stateLbl.ZIndex = 16
 
     local track = Instance.new("TextButton")
@@ -1377,7 +1420,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
             tween(trackStroke, TWEEN_FAST, { Color = T.accentDk })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 0 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.accentLt })
-            stateLbl.Text = "enabled"
+            stateLbl.Text = TXT.enabled
             tween(iconBgStroke, TWEEN_FAST, { Color = T.accentDk })
         else
             tween(track, TWEEN_FAST, { BackgroundColor3 = T.input })
@@ -1386,7 +1429,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
             tween(trackStroke, TWEEN_FAST, { Color = T.border })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 1 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.subDim })
-            stateLbl.Text = "disabled"
+            stateLbl.Text = TXT.disabled
             tween(iconBgStroke, TWEEN_FAST, { Color = T.border })
         end
         local targetPos = state and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
@@ -1461,7 +1504,7 @@ local function cButton(parent, x, y, w, label, hint, onApply, iconFn)
     if hint and hint ~= "" then
         mkLabel(row, hint, 64, 36, w - 84, 14, 9, T.subDim, false).ZIndex = 16
     end
-    mkLabel(row, "click to trigger", 64, 56, w - 84, 12, 8, T.subDim, false).ZIndex = 16
+    mkLabel(row, TXT.clickToRun, 64, 56, w - 84, 12, 8, T.subDim, false).ZIndex = 16
 
     -- chevron indicador
     local chev = Instance.new("Frame")
@@ -1789,7 +1832,7 @@ RunService.Heartbeat:Connect(function(dt)
     if ok and type(v) == "number" and v > 0 then
         ping = v < 1 and math.floor(v * 1000 + 0.5) or math.floor(v + 0.5)
     end
-    metricsLabel.Text = string.format("%d fps  ·  %s", S.fps, ping and (ping .. " ms") or "-- ms")
+    metricsLabel.Text = string.format(TXT.metricsFmt, S.fps, ping and (ping .. " ms") or TXT.metricsNoPing)
     local dotColor = S.fps >= 50 and T.ok or (S.fps >= 30 and T.warn or T.err)
     tween(metricsDot, TWEEN_SMOOTH, { BackgroundColor3 = dotColor })
 end)
@@ -1858,7 +1901,7 @@ task.spawn(function()
     updateStatusLabel()
 
     task.wait(0.4)
-    showToast("TOXIC " .. VERSION .. " · ready")
+    showToast(TXT.toastReady)
 end)
 
 -- ════════════════════════════════════════════════════════════════
