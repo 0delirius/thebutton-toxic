@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v1.0                               ║
+    ║   TOXIC · v2.0                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ╚══════════════════════════════════════════════╝
@@ -18,7 +18,7 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v1.0"
+local VERSION = "v2.0"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -60,6 +60,7 @@ local TWEEN_SMOOTH = TweenInfo.new(0.40, Enum.EasingStyle.Sine, Enum.EasingDirec
 local TWEEN_POP    = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local TWEEN_FADE   = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_CARD   = TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TWEEN_LOOP   = TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local function tween(obj, info, props)
     local t = TweenService:Create(obj, info, props)
@@ -80,6 +81,7 @@ local S = {
     options = {},
     activeFeatures = {},
     tabOrder = { "Main", "Esp", "Misc" },
+    featureIcons = {}, -- [featureId] = iconFn
 }
 
 -- ═══════════════ UTIL ═══════════════
@@ -152,10 +154,10 @@ local function mkDot(parent, size, color)
     return d
 end
 
--- ═══════════════ ICONS ═══════════════
+-- ═══════════════ ICONS — específicos por feature ═══════════════
 local Icons = {}
 do
-    local function baseIcon(parent, size)
+    local function base(parent, size)
         local f = Instance.new("Frame")
         f.Size = UDim2.new(0, size, 0, size)
         f.BackgroundTransparency = 1
@@ -163,7 +165,6 @@ do
         f.Name = "Icon"
         return f
     end
-
     local function bar(p, x, y, w, h, color)
         local b = Instance.new("Frame")
         b.Size = UDim2.new(0, w, 0, h)
@@ -174,8 +175,9 @@ do
         return b
     end
 
+    -- tabs
     function Icons.main(parent, size, color)
-        local f = baseIcon(parent, size)
+        local f = base(parent, size)
         for i = 0, 2 do
             bar(f, size * 0.1, size * (0.22 + i * 0.24), size * (0.35 + i * 0.22), 1.6, color)
         end
@@ -183,7 +185,7 @@ do
     end
 
     function Icons.esp(parent, size, color)
-        local f = baseIcon(parent, size)
+        local f = base(parent, size)
         local ring = Instance.new("Frame")
         ring.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
         ring.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
@@ -202,7 +204,7 @@ do
     end
 
     function Icons.misc(parent, size, color)
-        local f = baseIcon(parent, size)
+        local f = base(parent, size)
         for i = 0, 2 do
             bar(f, size * 0.15, size * (0.25 + i * 0.22), size * 0.7, 1.6, color)
             local dot = Instance.new("Frame")
@@ -216,8 +218,9 @@ do
         return f
     end
 
+    -- feedback
     function Icons.check(parent, size, color)
-        local f = baseIcon(parent, size)
+        local f = base(parent, size)
         local l1 = Instance.new("Frame")
         l1.Size = UDim2.new(0, size * 0.3, 0, 1.8)
         l1.Position = UDim2.new(0, size * 0.18, 0, size * 0.58)
@@ -236,7 +239,7 @@ do
     end
 
     function Icons.x(parent, size, color)
-        local f = baseIcon(parent, size)
+        local f = base(parent, size)
         local l1 = Instance.new("Frame")
         l1.Size = UDim2.new(0, size * 0.7, 0, 1.8)
         l1.Position = UDim2.new(0, size * 0.15, 0, size * 0.5 - 0.9)
@@ -250,22 +253,261 @@ do
         return f
     end
 
-    function Icons.feature(parent, size, color)
-        local f = baseIcon(parent, size)
+    -- FEATURE ICONS (únicos por feature)
+
+    -- Speed Boost: setas duplas para frente
+    function Icons.speed(parent, size, color)
+        local f = base(parent, size)
+        for i = 0, 1 do
+            local l = Instance.new("Frame")
+            l.Size = UDim2.new(0, size * 0.28, 0, 2)
+            l.Position = UDim2.new(0, size * (0.28 + i * 0.28), 0, size * 0.5 - 1)
+            l.BackgroundColor3 = color
+            l.BorderSizePixel = 0
+            l.Rotation = -45
+            l.Parent = f
+            local l2 = Instance.new("Frame")
+            l2.Size = UDim2.new(0, size * 0.28, 0, 2)
+            l2.Position = UDim2.new(0, size * (0.28 + i * 0.28), 0, size * 0.5 - 1)
+            l2.BackgroundColor3 = color
+            l2.BorderSizePixel = 0
+            l2.Rotation = 45
+            l2.Parent = f
+        end
+        return f
+    end
+
+    -- Noclip: quadrado vazado com seta atravessando
+    function Icons.noclip(parent, size, color)
+        local f = base(parent, size)
         local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.7, 0, size * 0.7)
-        c.Position = UDim2.new(0, size * 0.15, 0, size * 0.15)
+        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
+        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
         c.BackgroundTransparency = 1
         c.Parent = f
-        corner(c, size * 0.35)
+        corner(c, size * 0.08)
         stroke(c, color, 1.5)
-        local dot = Instance.new("Frame")
-        dot.Size = UDim2.new(0, size * 0.28, 0, size * 0.28)
-        dot.Position = UDim2.new(0, size * 0.36, 0, size * 0.36)
-        dot.BackgroundColor3 = color
-        dot.BorderSizePixel = 0
-        dot.Parent = f
-        corner(dot, size * 0.14)
+        -- seta atravessando
+        bar(f, size * 0.28, size * 0.49, size * 0.44, 2, color)
+        local h1 = bar(f, size * 0.55, size * 0.36, size * 0.24, 2, color)
+        h1.Rotation = 45
+        local h2 = bar(f, size * 0.55, size * 0.62, size * 0.24, 2, color)
+        h2.Rotation = -45
+        return f
+    end
+
+    -- Remove Fall Damage: seta para baixo com X
+    function Icons.fall(parent, size, color)
+        local f = base(parent, size)
+        bar(f, size * 0.49, size * 0.18, 2, size * 0.42, color)
+        local h1 = bar(f, size * 0.36, size * 0.52, size * 0.24, 2, color)
+        h1.Rotation = 45
+        local h2 = bar(f, size * 0.62, size * 0.52, size * 0.24, 2, color)
+        h2.Rotation = -45
+        -- X embaixo
+        local x1 = bar(f, size * 0.35, size * 0.78, size * 0.3, 2, color)
+        x1.Rotation = 45
+        local x2 = bar(f, size * 0.35, size * 0.78, size * 0.3, 2, color)
+        x2.Rotation = -45
+        return f
+    end
+
+    -- Item Aura: círculo central com raios (aura)
+    function Icons.aura(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.3, 0, size * 0.3)
+        c.Position = UDim2.new(0, size * 0.35, 0, size * 0.35)
+        c.BackgroundColor3 = color
+        c.BorderSizePixel = 0
+        c.Parent = f
+        corner(c, size * 0.15)
+        for i = 0, 3 do
+            local ang = i * (math.pi / 2)
+            local r = bar(f, size * 0.5 + math.cos(ang) * size * 0.38 - 1,
+                             size * 0.5 + math.sin(ang) * size * 0.38 - 1, 2, 2, color)
+            r.AnchorPoint = Vector2.new(0.5, 0.5)
+        end
+        return f
+    end
+
+    -- Instant Collect: raio
+    function Icons.instant(parent, size, color)
+        local f = base(parent, size)
+        local l1 = bar(f, size * 0.42, size * 0.15, size * 0.18, 2, color)
+        l1.Size = UDim2.new(0, size * 0.16, 0, size * 0.35)
+        l1.Rotation = 25
+        l1.Position = UDim2.new(0, size * 0.42, 0, size * 0.15)
+        local l2 = bar(f, size * 0.5, size * 0.42, size * 0.18, 2, color)
+        l2.Size = UDim2.new(0, size * 0.16, 0, size * 0.42)
+        l2.Rotation = -25
+        l2.Position = UDim2.new(0, size * 0.48, 0, size * 0.42)
+        return f
+    end
+
+    -- Collect All: caixa + setas
+    function Icons.collect(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
+        c.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.08)
+        stroke(c, color, 1.5)
+        bar(f, size * 0.32, size * 0.5, size * 0.36, 2, color)
+        local h = bar(f, size * 0.55, size * 0.4, size * 0.2, 2, color)
+        h.Rotation = -45
+        return f
+    end
+
+    -- Fullbright: sol
+    function Icons.fullbright(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
+        c.Position = UDim2.new(0, size * 0.29, 0, size * 0.29)
+        c.BackgroundColor3 = color
+        c.BorderSizePixel = 0
+        c.Parent = f
+        corner(c, size * 0.21)
+        for i = 0, 7 do
+            local ang = i * (math.pi / 4)
+            local ray = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
+                               size * 0.5 + math.sin(ang) * size * 0.36 - 1, 2, 2, color)
+            ray.AnchorPoint = Vector2.new(0.5, 0.5)
+            ray.Rotation = math.deg(ang)
+            ray.Size = UDim2.new(0, size * 0.14, 0, 2)
+        end
+        return f
+    end
+
+    -- Safe Zone: escudo
+    function Icons.safe(parent, size, color)
+        local f = base(parent, size)
+        local s = Instance.new("Frame")
+        s.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
+        s.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
+        s.BackgroundTransparency = 1
+        s.Parent = f
+        corner(s, size * 0.1)
+        stroke(s, color, 1.6)
+        bar(f, size * 0.4, size * 0.46, size * 0.2, 2, color)
+        bar(f, size * 0.5 - 1, size * 0.38, 2, size * 0.24, color)
+        return f
+    end
+
+    -- Visible Landmines: mina (círculo com pinos)
+    function Icons.mine(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.36, 0, size * 0.36)
+        c.Position = UDim2.new(0, size * 0.32, 0, size * 0.32)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.18)
+        stroke(c, color, 1.6)
+        for i = 0, 7 do
+            local ang = i * (math.pi / 4)
+            local sp = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
+                              size * 0.5 + math.sin(ang) * size * 0.36 - 1, 2, 2, color)
+            sp.AnchorPoint = Vector2.new(0.5, 0.5)
+            sp.Rotation = math.deg(ang)
+            sp.Size = UDim2.new(0, size * 0.12, 0, 2)
+        end
+        return f
+    end
+
+    -- Items ESP: olho + item
+    function Icons.espItem(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.7, 0, size * 0.4)
+        c.Position = UDim2.new(0, size * 0.15, 0, size * 0.3)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.2)
+        stroke(c, color, 1.5)
+        local d = mkDot(f, size * 0.22, color)
+        d.Position = UDim2.new(0, size * 0.39, 0, size * 0.39)
+        return f
+    end
+
+    -- Players ESP: usuário
+    function Icons.espPlayer(parent, size, color)
+        local f = base(parent, size)
+        local head = Instance.new("Frame")
+        head.Size = UDim2.new(0, size * 0.32, 0, size * 0.32)
+        head.Position = UDim2.new(0, size * 0.34, 0, size * 0.12)
+        head.BackgroundTransparency = 1
+        head.Parent = f
+        corner(head, size * 0.16)
+        stroke(head, color, 1.6)
+        bar(f, size * 0.24, size * 0.72, size * 0.52, 2, color)
+        return f
+    end
+
+    -- Hit Cooldown: cronômetro + X
+    function Icons.cooldown(parent, size, color)
+        local f = base(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
+        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.31)
+        stroke(c, color, 1.5)
+        bar(f, size * 0.49, size * 0.29, 2, size * 0.21, color)
+        local h = bar(f, size * 0.49, size * 0.49, size * 0.16, 2, color)
+        local x1 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
+        x1.Rotation = 45
+        local x2 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
+        x2.Rotation = -45
+        return f
+    end
+
+    -- Inf Jump: seta subindo + infinito
+    function Icons.jump(parent, size, color)
+        local f = base(parent, size)
+        bar(f, size * 0.49, size * 0.42, 2, size * 0.42, color)
+        local h1 = bar(f, size * 0.36, size * 0.42, size * 0.24, 2, color)
+        h1.Rotation = -45
+        local h2 = bar(f, size * 0.62, size * 0.42, size * 0.24, 2, color)
+        h2.Rotation = 45
+        bar(f, size * 0.28, size * 0.84, size * 0.44, 2, color)
+        return f
+    end
+
+    -- Inf Stamina: coração
+    function Icons.stamina(parent, size, color)
+        local f = base(parent, size)
+        local c1 = Instance.new("Frame")
+        c1.Size = UDim2.new(0, size * 0.4, 0, size * 0.4)
+        c1.Position = UDim2.new(0, size * 0.14, 0, size * 0.28)
+        c1.BackgroundTransparency = 1
+        c1.Parent = f
+        corner(c1, size * 0.2)
+        stroke(c1, color, 1.5)
+        local c2 = c1:Clone()
+        c2.Position = UDim2.new(0, size * 0.46, 0, size * 0.28)
+        c2.Parent = f
+        return f
+    end
+
+    -- Inf Inventory: mochila/grade
+    function Icons.inventory(parent, size, color)
+        local f = base(parent, size)
+        local grid = Instance.new("Frame")
+        grid.Size = UDim2.new(0, size * 0.7, 0, size * 0.7)
+        grid.Position = UDim2.new(0, size * 0.15, 0, size * 0.15)
+        grid.BackgroundTransparency = 1
+        grid.Parent = f
+        corner(grid, size * 0.08)
+        stroke(grid, color, 1.5)
+        for i = 0, 1 do
+            bar(f, size * (0.25 + i * 0.28), size * 0.3, 2, size * 0.4, color)
+            bar(f, size * 0.3, size * (0.3 + i * 0.28), size * 0.4, 2, color)
+        end
         return f
     end
 end
@@ -284,27 +526,24 @@ local function pressScale(btn, shrink)
     end)
 end
 
--- Ripple agora recebe input.Position (global) e converte para local do parent
 local function rippleAtInput(parent, input)
     local absPos = parent.AbsolutePosition
     local absSize = parent.AbsoluteSize
-    local localX = (input.Position.X - absPos.X)
-    local localY = (input.Position.Y - absPos.Y)
-    localX = math.clamp(localX, 0, absSize.X)
-    localY = math.clamp(localY, 0, absSize.Y)
+    local localX = math.clamp(input.Position.X - absPos.X, 0, absSize.X)
+    local localY = math.clamp(input.Position.Y - absPos.Y, 0, absSize.Y)
 
     local r = Instance.new("Frame")
     r.Size = UDim2.new(0, 0, 0, 0)
     r.AnchorPoint = Vector2.new(0.5, 0.5)
     r.Position = UDim2.new(0, localX, 0, localY)
     r.BackgroundColor3 = T.accentLt
-    r.BackgroundTransparency = 0.55
+    r.BackgroundTransparency = 0.6
     r.BorderSizePixel = 0
-    r.ZIndex = 10
+    r.ZIndex = 20
     r.Parent = parent
     corner(r, 999)
-    tween(r, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 70, 0, 70),
+    tween(r, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 80, 0, 80),
         BackgroundTransparency = 1,
     }).Completed:Connect(function()
         r:Destroy()
@@ -337,15 +576,14 @@ local function updateViewport()
 end
 updateViewport()
 
--- ═══════════════ DIMENSÕES — MAIOR E EQUILIBRADO ═══════════════
--- Painel maior: até 720×540 em desktop, mas clampado em mobile
--- Proporção ~1.33:1 (paisagem/quadrado puxado pros lados)
+-- ═══════════════ DIMENSÕES — QUADRADO LEVE RETANGULAR ═══════════════
+-- Proporção ~1.14:1 (quadrado puxado levemente pros lados)
 local PANEL_MIN_W = 340
-local PANEL_MAX_W = 720
-local PANEL_MAX_H = 540
+local PANEL_MAX_W = 640
+local PANEL_MAX_H = 560
 local HEADER_H = 66
 local TABS_H = 40
-local FOOTER_H = 34
+local FOOTER_H = 36
 local PANEL_OPEN_OFFSET = 30
 local SIDE_MARGIN = 40
 
@@ -358,8 +596,8 @@ end
 local function calcPanelH()
     local vp = S.vpSize
     if vp.Y <= 0 then return PANEL_MAX_H end
-    local maxByH = vp.Y - 120
-    return math.min(PANEL_MAX_H, math.max(280, maxByH))
+    local maxByH = vp.Y - 100
+    return math.min(PANEL_MAX_H, math.max(300, maxByH))
 end
 
 -- ═══════════════ TOAST ═══════════════
@@ -403,7 +641,7 @@ splash.BackgroundColor3 = T.panel
 splash.BorderSizePixel = 0
 splash.ZIndex = 100
 splash.Parent = gui
-corner(splash, 18)
+corner(splash, 20)
 local splashStroke = stroke(splash, T.border, 1)
 gradient(splash, T.panelHi, T.panel, 90)
 
@@ -443,25 +681,25 @@ task.spawn(function()
 end)
 
 local orb = Instance.new("Frame")
-orb.Size = UDim2.new(0, 64, 0, 64)
+orb.Size = UDim2.new(0, 68, 0, 68)
 orb.AnchorPoint = Vector2.new(0.5, 0.5)
 orb.Position = UDim2.new(0.5, 0, 0.35, 0)
 orb.BackgroundColor3 = T.accent
 orb.BorderSizePixel = 0
 orb.ZIndex = 102
 orb.Parent = splash
-corner(orb, 32)
+corner(orb, 34)
 gradient(orb, T.accentLt, T.accentDk, 135)
 local orbStroke = stroke(orb, T.accentLt, 2, 0.4)
 
 local orbHalo = Instance.new("Frame")
-orbHalo.Size = UDim2.new(0, 76, 0, 76)
+orbHalo.Size = UDim2.new(0, 82, 0, 82)
 orbHalo.AnchorPoint = Vector2.new(0.5, 0.5)
 orbHalo.Position = UDim2.new(0.5, 0, 0.35, 0)
 orbHalo.BackgroundTransparency = 1
 orbHalo.ZIndex = 101
 orbHalo.Parent = splash
-corner(orbHalo, 38)
+corner(orbHalo, 41)
 local orbHaloStroke = stroke(orbHalo, T.accent, 1.5, 0.6)
 
 local orbGlyph = Instance.new("TextLabel")
@@ -470,21 +708,21 @@ orbGlyph.BackgroundTransparency = 1
 orbGlyph.Text = "T"
 orbGlyph.TextColor3 = T.bg
 orbGlyph.Font = T.fontBold
-orbGlyph.TextSize = 30
+orbGlyph.TextSize = 32
 orbGlyph.ZIndex = 103
 orbGlyph.Parent = orb
 
 task.spawn(function()
     while orb.Parent do
-        tween(orb, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 70, 0, 70) })
+        tween(orb, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 74, 0, 74) })
         tween(orbStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.75 })
-        tween(orbHalo, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 86, 0, 86) })
+        tween(orbHalo, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 92, 0, 92) })
         tween(orbHaloStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 1 })
         task.wait(1.4)
         if not orb.Parent then break end
-        tween(orb, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 64, 0, 64) })
+        tween(orb, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 68, 0, 68) })
         tween(orbStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.4 })
-        tween(orbHalo, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 76, 0, 76) })
+        tween(orbHalo, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = UDim2.new(0, 82, 0, 82) })
         tween(orbHaloStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.6 })
         task.wait(1.4)
     end
@@ -728,10 +966,80 @@ panel.Active = true
 panel.Visible = false
 panel.ZIndex = 2
 panel.Parent = gui
-corner(panel, 18)
+corner(panel, 20)
 stroke(panel, T.border, 1)
 gradient(panel, T.panelHi, T.panel, 90)
 
+-- padrão de grade tóxico (linhas sutis)
+local gridPattern = Instance.new("Frame")
+gridPattern.Size = UDim2.new(1, 0, 1, 0)
+gridPattern.BackgroundTransparency = 1
+gridPattern.ClipsDescendants = true
+gridPattern.ZIndex = 3
+gridPattern.Parent = panel
+
+local function makeGridLines()
+    for i = 1, 12 do
+        local line = Instance.new("Frame")
+        line.Size = UDim2.new(1, 0, 0, 1)
+        line.Position = UDim2.new(0, 0, i / 12, 0)
+        line.BackgroundColor3 = T.accent
+        line.BackgroundTransparency = 0.95
+        line.BorderSizePixel = 0
+        line.ZIndex = 3
+        line.Parent = gridPattern
+    end
+    for i = 1, 16 do
+        local line = Instance.new("Frame")
+        line.Size = UDim2.new(0, 1, 1, 0)
+        line.Position = UDim2.new(i / 16, 0, 0, 0)
+        line.BackgroundColor3 = T.accent
+        line.BackgroundTransparency = 0.95
+        line.BorderSizePixel = 0
+        line.ZIndex = 3
+        line.Parent = gridPattern
+    end
+end
+makeGridLines()
+
+-- partículas ambientais (pequenas, sobem lentamente)
+local ambientHolder = Instance.new("Frame")
+ambientHolder.Size = UDim2.new(1, 0, 1, 0)
+ambientHolder.BackgroundTransparency = 1
+ambientHolder.ClipsDescendants = true
+ambientHolder.ZIndex = 3
+ambientHolder.Parent = panel
+
+local function spawnAmbient()
+    if not ambientHolder.Parent or not S.panelOpen then return end
+    local p = Instance.new("Frame")
+    local sz = math.random(2, 4)
+    p.Size = UDim2.new(0, sz, 0, sz)
+    p.AnchorPoint = Vector2.new(0.5, 0.5)
+    p.Position = UDim2.new(math.random(5, 95) / 100, 0, 1.05, 0)
+    p.BackgroundColor3 = T.accent
+    p.BackgroundTransparency = 0.7
+    p.BorderSizePixel = 0
+    p.ZIndex = 3
+    p.Parent = ambientHolder
+    corner(p, sz)
+    local dur = math.random(300, 500) / 100
+    tween(p, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+        Position = UDim2.new(p.Position.X.Scale, 0, -0.05, 0),
+        BackgroundTransparency = 1,
+    }).Completed:Connect(function() p:Destroy() end)
+end
+
+task.spawn(function()
+    while ambientHolder.Parent do
+        if S.panelOpen and not S.splashActive then
+            spawnAmbient()
+        end
+        task.wait(0.35)
+    end
+end)
+
+-- drag bar
 local dragBar = Instance.new("Frame")
 dragBar.Size = UDim2.new(1, 0, 0, HEADER_H)
 dragBar.Position = UDim2.new(0, 0, 0, 0)
@@ -772,15 +1080,26 @@ end)
 
 -- header
 local headerLogo = Instance.new("Frame")
-headerLogo.Size = UDim2.new(0, 38, 0, 38)
-headerLogo.Position = UDim2.new(0, 20, 0.5, -19)
+headerLogo.Size = UDim2.new(0, 40, 0, 40)
+headerLogo.Position = UDim2.new(0, 20, 0.5, -20)
 headerLogo.BackgroundColor3 = T.accent
 headerLogo.BorderSizePixel = 0
 headerLogo.ZIndex = 12
 headerLogo.Parent = dragBar
-corner(headerLogo, 11)
+corner(headerLogo, 12)
 gradient3(headerLogo, T.accentLt, T.accent, T.accentDk, 135)
-local headerLogoStroke = stroke(headerLogo, T.accentDk, 1, 0.4)
+local headerLogoStroke = stroke(headerLogo, T.accentLt, 1.5, 0.4)
+
+-- glow pulsante no logo
+task.spawn(function()
+    while headerLogo.Parent do
+        tween(headerLogoStroke, TWEEN_LOOP, { Transparency = 0.15, Thickness = 2.2 })
+        task.wait(2.4)
+        if not headerLogo.Parent then break end
+        tween(headerLogoStroke, TWEEN_LOOP, { Transparency = 0.65, Thickness = 1 })
+        task.wait(2.4)
+    end
+end)
 
 local headerLogoGlyph = Instance.new("TextLabel")
 headerLogoGlyph.Size = UDim2.new(1, 0, 1, 0)
@@ -788,30 +1107,30 @@ headerLogoGlyph.BackgroundTransparency = 1
 headerLogoGlyph.Text = "T"
 headerLogoGlyph.TextColor3 = T.bg
 headerLogoGlyph.Font = T.fontBold
-headerLogoGlyph.TextSize = 19
+headerLogoGlyph.TextSize = 20
 headerLogoGlyph.ZIndex = 13
 headerLogoGlyph.Parent = headerLogo
 
-local brandLabel = mkLabel(panel, BRAND, 68, 12, 200, 24, 20, T.text, true)
+local brandLabel = mkLabel(panel, BRAND, 70, 12, 200, 24, 20, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 68, 40, 260, 14, 10, T.subDim, false)
+local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 70, 40, 260, 14, 10, T.subDim, false)
 subLabel.ZIndex = 12
 
--- game badge (canto direito do header, mesma linha do subLabel)
+-- game badge
 local gameBadge = Instance.new("Frame")
-gameBadge.Size = UDim2.new(0, 108, 0, 22)
+gameBadge.Size = UDim2.new(0, 114, 0, 24)
 gameBadge.AnchorPoint = Vector2.new(1, 0)
-gameBadge.Position = UDim2.new(1, -58, 0, 36)
+gameBadge.Position = UDim2.new(1, -62, 0, 38)
 gameBadge.BackgroundColor3 = T.input
 gameBadge.BorderSizePixel = 0
 gameBadge.ZIndex = 12
 gameBadge.Parent = panel
-corner(gameBadge, 11)
+corner(gameBadge, 12)
 stroke(gameBadge, T.border, 1)
 local gameBadgeDot = mkDot(gameBadge, 6, T.accent)
-gameBadgeDot.Position = UDim2.new(0, 10, 0.5, -3)
+gameBadgeDot.Position = UDim2.new(0, 11, 0.5, -3)
 gameBadgeDot.ZIndex = 13
-local gameBadgeLbl = mkLabel(gameBadge, GAME, 22, 0, 80, 22, 9, T.subDim, false)
+local gameBadgeLbl = mkLabel(gameBadge, GAME, 23, 0, 86, 24, 9, T.subDim, false)
 gameBadgeLbl.ZIndex = 13
 gameBadgeLbl.Font = T.fontBold
 
@@ -821,15 +1140,15 @@ headerLine.Size = UDim2.new(0, 0, 0, 1)
 headerLine.Position = UDim2.new(0, 0, 0, HEADER_H)
 headerLine.BackgroundColor3 = T.accent
 headerLine.BorderSizePixel = 0
-headerLine.ZIndex = 3
+headerLine.ZIndex = 14
 headerLine.Parent = panel
 gradient3(headerLine, T.panel, T.accent, T.panel, 0)
 task.spawn(function()
     while headerLine.Parent do
-        tween(headerLine, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.3 })
+        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.3 })
         task.wait(2.4)
         if not headerLine.Parent then break end
-        tween(headerLine, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.7 })
+        tween(headerLine, TWEEN_LOOP, { BackgroundTransparency = 0.75 })
         task.wait(2.4)
     end
 end)
@@ -865,14 +1184,13 @@ closeBtn.MouseLeave:Connect(function()
 end)
 pressScale(closeBtn, 4)
 
--- ═══════════════ TABS (underline style) ═══════════════
+-- ═══════════════ TABS (underline) ═══════════════
 local tabsBar = Instance.new("Frame")
 tabsBar.Size = UDim2.new(1, 0, 0, TABS_H)
 tabsBar.Position = UDim2.new(0, 0, 0, HEADER_H + 4)
-tabsBar.BackgroundColor3 = T.panel
 tabsBar.BackgroundTransparency = 1
 tabsBar.BorderSizePixel = 0
-tabsBar.ZIndex = 4
+tabsBar.ZIndex = 14
 tabsBar.Parent = panel
 
 local tabsLine = Instance.new("Frame")
@@ -880,20 +1198,20 @@ tabsLine.Size = UDim2.new(1, -40, 0, 1)
 tabsLine.Position = UDim2.new(0, 20, 1, -1)
 tabsLine.BackgroundColor3 = T.border
 tabsLine.BorderSizePixel = 0
-tabsLine.ZIndex = 5
+tabsLine.ZIndex = 15
 tabsLine.Parent = tabsBar
 gradient(tabsLine, T.panel, T.border, 90)
 
 local tabsList = Instance.new("Frame")
 tabsList.Size = UDim2.new(1, 0, 1, 0)
 tabsList.BackgroundTransparency = 1
-tabsList.ZIndex = 5
+tabsList.ZIndex = 15
 tabsList.Parent = tabsBar
 
 local tabsLayout = Instance.new("UIListLayout")
 tabsLayout.FillDirection = Enum.FillDirection.Horizontal
 tabsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-tabsLayout.Padding = UDim.new(0, 4)
+tabsLayout.Padding = UDim.new(0, 6)
 tabsLayout.Parent = tabsList
 
 local tabsPad = Instance.new("UIPadding")
@@ -903,7 +1221,7 @@ tabsPad.Parent = tabsList
 -- content holder
 local contentHolder = Instance.new("ScrollingFrame")
 contentHolder.Size = UDim2.new(1, 0, 1, -HEADER_H - TABS_H - FOOTER_H - 10)
-contentHolder.Position = UDim2.new(0, 0, 0, HEADER_H + TABS_H + 8)
+contentHolder.Position = UDim2.new(0, 0, 0, HEADER_H + TABS_H + 10)
 contentHolder.BackgroundTransparency = 1
 contentHolder.BorderSizePixel = 0
 contentHolder.ScrollBarThickness = 2
@@ -912,41 +1230,41 @@ contentHolder.ScrollBarImageTransparency = 0.5
 contentHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
 contentHolder.AutomaticCanvasSize = Enum.AutomaticSize.Y
 contentHolder.ScrollingDirection = Enum.ScrollingDirection.Y
-contentHolder.ZIndex = 3
+contentHolder.ZIndex = 14
 contentHolder.Parent = panel
 
 -- footer
 local footerLine = Instance.new("Frame")
 footerLine.Size = UDim2.new(1, -40, 0, 1)
-footerLine.Position = UDim2.new(0, 20, 1, -32)
+footerLine.Position = UDim2.new(0, 20, 1, -34)
 footerLine.BackgroundColor3 = T.border
 footerLine.BorderSizePixel = 0
+footerLine.ZIndex = 14
 footerLine.Parent = panel
 gradient(footerLine, T.borderHi, T.border, 0)
 
 local metricsDot = mkDot(panel, 6, T.ok)
-metricsDot.Position = UDim2.new(0, 22, 1, -21)
-metricsDot.ZIndex = 5
+metricsDot.Position = UDim2.new(0, 22, 1, -22)
+metricsDot.ZIndex = 15
 local metricsDotHalo = stroke(metricsDot, T.accentLt, 2, 0.7)
 
 local metricsLabel = mkLabel(panel, "0 fps  ·  -- ms", 34, 0, 240, 16, 10, T.subDim, false)
-metricsLabel.Position = UDim2.new(0, 34, 1, -26)
-metricsLabel.ZIndex = 5
+metricsLabel.Position = UDim2.new(0, 34, 1, -28)
+metricsLabel.ZIndex = 15
 
--- contador de ativos (centro do footer)
-local activeCount = mkLabel(panel, "0 / 0 active", 0, 0, 120, 16, 10, T.subDim, false)
+local activeCount = mkLabel(panel, "0 / 0 active", 0, 0, 140, 16, 10, T.subDim, false)
 activeCount.AnchorPoint = Vector2.new(0.5, 1)
-activeCount.Position = UDim2.new(0.5, 0, 1, -26)
+activeCount.Position = UDim2.new(0.5, 0, 1, -28)
 activeCount.Size = UDim2.new(0, 140, 0, 16)
 activeCount.TextXAlignment = Enum.TextXAlignment.Center
-activeCount.ZIndex = 5
+activeCount.ZIndex = 15
 
 local statusLabel = mkLabel(panel, "no feature active", 0, 0, 200, 16, 9, T.subDim, false)
 statusLabel.AnchorPoint = Vector2.new(1, 1)
-statusLabel.Position = UDim2.new(1, -22, 1, -26)
+statusLabel.Position = UDim2.new(1, -22, 1, -28)
 statusLabel.Size = UDim2.new(0, 200, 0, 16)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Right
-statusLabel.ZIndex = 5
+statusLabel.ZIndex = 15
 
 -- ═══════════════ OPTIONS + ACTIVE TRACKER ═══════════════
 local Options = S.options
@@ -975,65 +1293,62 @@ local function updateStatusLabel()
 end
 
 -- ═══════════════ COMPONENTES ═══════════════
--- Cards em 2 colunas. Toggle e button usam altura consistente.
-local CARD_H = 84
-local CARD_GAP = 12
+local CARD_H = 86
+local CARD_GAP = 14
 local GRID_PAD = 20
 
-local function cToggle(parent, x, y, w, label, hint, initial, onChange)
+local function cToggle(parent, x, y, w, label, hint, initial, onChange, iconFn)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(0, w, 0, CARD_H)
     row.Position = UDim2.new(0, x, 0, y)
     row.BackgroundColor3 = T.elem
     row.BorderSizePixel = 0
-    row.ZIndex = 4
+    row.ZIndex = 15
     row.Parent = parent
-    corner(row, 12)
+    corner(row, 14)
     local rowStroke = stroke(row, T.border, 1)
 
-    -- accent bar vertical (3px) à esquerda quando ON
     local accentBar = Instance.new("Frame")
     accentBar.Size = UDim2.new(0, 3, 1, 0)
     accentBar.Position = UDim2.new(0, 0, 0, 0)
     accentBar.BackgroundColor3 = T.accent
     accentBar.BorderSizePixel = 0
-    accentBar.ZIndex = 5
+    accentBar.ZIndex = 16
     accentBar.Parent = row
     gradient(accentBar, T.accentLt, T.accent, 90)
     accentBar.BackgroundTransparency = initial and 0 or 1
 
-    -- ícone quadrado à esquerda (igual feature icon)
+    -- icon bg
     local iconBg = Instance.new("Frame")
-    iconBg.Size = UDim2.new(0, 34, 0, 34)
-    iconBg.Position = UDim2.new(0, 16, 0.5, -17)
+    iconBg.Size = UDim2.new(0, 38, 0, 38)
+    iconBg.Position = UDim2.new(0, 16, 0.5, -19)
     iconBg.BackgroundColor3 = T.input
     iconBg.BorderSizePixel = 0
-    iconBg.ZIndex = 5
+    iconBg.ZIndex = 16
     iconBg.Parent = row
-    corner(iconBg, 8)
-    stroke(iconBg, T.border, 1)
+    corner(iconBg, 10)
+    local iconBgStroke = stroke(iconBg, T.border, 1)
 
-    local icon = Icons.feature(iconBg, 18, T.accentLt)
-    icon.Position = UDim2.new(0.5, -9, 0.5, -9)
-    icon.ZIndex = 6
+    local icon = (iconFn or Icons.esp)(iconBg, 20, T.accentLt)
+    icon.Position = UDim2.new(0.5, -10, 0.5, -10)
+    icon.ZIndex = 17
 
-    mkLabel(row, label, 60, 12, w - 110, 18, 13, T.text, true).ZIndex = 6
+    mkLabel(row, label, 64, 14, w - 120, 18, 13, T.text, true).ZIndex = 16
     if hint and hint ~= "" then
-        mkLabel(row, hint, 60, 34, w - 110, 14, 9, T.subDim, false).ZIndex = 6
+        mkLabel(row, hint, 64, 36, w - 120, 14, 9, T.subDim, false).ZIndex = 16
     end
-    -- "on/off" indicator mini embaixo
-    local stateLbl = mkLabel(row, initial and "enabled" or "disabled", 60, 54, w - 110, 12, 8, initial and T.accentLt or T.subDim, false)
-    stateLbl.ZIndex = 6
+    local stateLbl = mkLabel(row, initial and "enabled" or "disabled", 64, 56, w - 120, 12, 8, initial and T.accentLt or T.subDim, false)
+    stateLbl.ZIndex = 16
 
     local track = Instance.new("TextButton")
     track.Size = UDim2.new(0, 44, 0, 24)
     track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Position = UDim2.new(1, -14, 0.5, 0)
+    track.Position = UDim2.new(1, -16, 0.5, 0)
     track.BackgroundColor3 = initial and T.accent or T.input
     track.Text = ""
     track.AutoButtonColor = false
     track.Active = true
-    track.ZIndex = 6
+    track.ZIndex = 16
     track.Parent = row
     corner(track, 12)
     local trackStroke = stroke(track, initial and T.accentDk or T.border, 1)
@@ -1044,7 +1359,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange)
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
     knob.Position = initial and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
     knob.BackgroundColor3 = T.text
-    knob.ZIndex = 7
+    knob.ZIndex = 17
     knob.Parent = track
     corner(knob, 9)
     local knobGlow = stroke(knob, T.accentLt, 2, initial and 0.3 or 1)
@@ -1063,6 +1378,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange)
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 0 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.accentLt })
             stateLbl.Text = "enabled"
+            tween(iconBgStroke, TWEEN_FAST, { Color = T.accentDk })
         else
             tween(track, TWEEN_FAST, { BackgroundColor3 = T.input })
             local g = track:FindFirstChildOfClass("UIGradient")
@@ -1071,6 +1387,7 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange)
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 1 })
             tween(stateLbl, TWEEN_FAST, { TextColor3 = T.subDim })
             stateLbl.Text = "disabled"
+            tween(iconBgStroke, TWEEN_FAST, { Color = T.border })
         end
         local targetPos = state and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
         tween(knob, TWEEN_ELAST, { Position = targetPos })
@@ -1081,7 +1398,6 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange)
     track.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
-            -- RIPPLE no ponto exato do input
             rippleAtInput(row, input)
         end
     end)
@@ -1090,24 +1406,21 @@ local function cToggle(parent, x, y, w, label, hint, initial, onChange)
         setState(not state, true)
     end)
 
-    -- também permite clicar no card inteiro
-    row.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        if track:IsAncestorOf(input.Target or track) then return end
-    end)
-
     row.MouseEnter:Connect(function()
         tween(rowStroke, TWEEN_FAST, { Color = T.borderHi })
+        tween(row, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
+        tween(iconBgStroke, TWEEN_FAST, { Color = T.accentLt, Transparency = 0.3 })
     end)
     row.MouseLeave:Connect(function()
         tween(rowStroke, TWEEN_FAST, { Color = T.border })
+        tween(row, TWEEN_FAST, { BackgroundColor3 = T.elem })
+        tween(iconBgStroke, TWEEN_FAST, { Color = state and T.accentDk or T.border, Transparency = 0 })
     end)
 
     return row, setState
 end
 
-local function cButton(parent, x, y, w, label, hint, onApply)
+local function cButton(parent, x, y, w, label, hint, onApply, iconFn)
     local row = Instance.new("TextButton")
     row.Size = UDim2.new(0, w, 0, CARD_H)
     row.Position = UDim2.new(0, x, 0, y)
@@ -1116,9 +1429,9 @@ local function cButton(parent, x, y, w, label, hint, onApply)
     row.AutoButtonColor = false
     row.Active = true
     row.Text = ""
-    row.ZIndex = 4
+    row.ZIndex = 15
     row.Parent = parent
-    corner(row, 12)
+    corner(row, 14)
     local rowStroke = stroke(row, T.border, 1)
 
     local accentBar = Instance.new("Frame")
@@ -1126,45 +1439,50 @@ local function cButton(parent, x, y, w, label, hint, onApply)
     accentBar.Position = UDim2.new(0, 0, 0, 0)
     accentBar.BackgroundColor3 = T.accent
     accentBar.BorderSizePixel = 0
-    accentBar.ZIndex = 5
+    accentBar.ZIndex = 16
     accentBar.Parent = row
     gradient(accentBar, T.accentLt, T.accent, 90)
 
-    -- ícone quadrado à esquerda
     local iconBg = Instance.new("Frame")
-    iconBg.Size = UDim2.new(0, 34, 0, 34)
-    iconBg.Position = UDim2.new(0, 16, 0.5, -17)
+    iconBg.Size = UDim2.new(0, 38, 0, 38)
+    iconBg.Position = UDim2.new(0, 16, 0.5, -19)
     iconBg.BackgroundColor3 = T.input
     iconBg.BorderSizePixel = 0
-    iconBg.ZIndex = 5
+    iconBg.ZIndex = 16
     iconBg.Parent = row
-    corner(iconBg, 8)
-    stroke(iconBg, T.border, 1)
+    corner(iconBg, 10)
+    local iconBgStroke = stroke(iconBg, T.border, 1)
 
-    -- chevron dentro do icon bg
+    local icon = (iconFn or Icons.esp)(iconBg, 20, T.accentLt)
+    icon.Position = UDim2.new(0.5, -10, 0.5, -10)
+    icon.ZIndex = 17
+
+    mkLabel(row, label, 64, 14, w - 84, 18, 13, T.text, true).ZIndex = 16
+    if hint and hint ~= "" then
+        mkLabel(row, hint, 64, 36, w - 84, 14, 9, T.subDim, false).ZIndex = 16
+    end
+    mkLabel(row, "click to trigger", 64, 56, w - 84, 12, 8, T.subDim, false).ZIndex = 16
+
+    -- chevron indicador
     local chev = Instance.new("Frame")
-    chev.Size = UDim2.new(0, 10, 0, 10)
+    chev.Size = UDim2.new(0, 8, 0, 8)
     chev.AnchorPoint = Vector2.new(0.5, 0.5)
-    chev.Position = UDim2.new(0.5, 0, 0.5, 0)
+    chev.Position = UDim2.new(1, -20, 0.5, 0)
     chev.BackgroundColor3 = T.accentLt
     chev.BorderSizePixel = 0
     chev.Rotation = 45
-    chev.ZIndex = 6
-    chev.Parent = iconBg
-
-    mkLabel(row, label, 60, 12, w - 80, 18, 13, T.text, true).ZIndex = 6
-    if hint and hint ~= "" then
-        mkLabel(row, hint, 60, 34, w - 80, 14, 9, T.subDim, false).ZIndex = 6
-    end
-    mkLabel(row, "click to trigger", 60, 54, w - 80, 12, 8, T.subDim, false).ZIndex = 6
+    chev.ZIndex = 16
+    chev.Parent = row
 
     row.MouseEnter:Connect(function()
         tween(row, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
         tween(rowStroke, TWEEN_FAST, { Color = T.borderHi })
+        tween(iconBgStroke, TWEEN_FAST, { Color = T.accentLt, Transparency = 0.3 })
     end)
     row.MouseLeave:Connect(function()
         tween(row, TWEEN_FAST, { BackgroundColor3 = T.elem })
         tween(rowStroke, TWEEN_FAST, { Color = T.border })
+        tween(iconBgStroke, TWEEN_FAST, { Color = T.border, Transparency = 0 })
     end)
 
     row.InputBegan:Connect(function(input)
@@ -1182,7 +1500,7 @@ local function cButton(parent, x, y, w, label, hint, onApply)
     return row
 end
 
--- ═══════════════ TABS API (compatível com Fluent) ═══════════════
+-- ═══════════════ TABS API ═══════════════
 local tabsData = {
     Main = { widgets = {}, title = "MAIN", icon = Icons.main },
     Esp  = { widgets = {}, title = "ESP",  icon = Icons.esp  },
@@ -1195,6 +1513,7 @@ local function makeTabProxy(tabName)
         local default = (opts and opts.Default) or false
         local title = (opts and opts.Title) or id
         local desc = (opts and opts.Description) or ""
+        local iconFn = (opts and opts.Icon) or nil
 
         if not Options[id] then
             Options[id] = { Value = default }
@@ -1210,6 +1529,7 @@ local function makeTabProxy(tabName)
             hint = desc,
             default = default,
             callbacks = {},
+            icon = iconFn,
         })
 
         local handle = {}
@@ -1228,11 +1548,13 @@ local function makeTabProxy(tabName)
         local title = (opts and opts.Title) or "Button"
         local desc = (opts and opts.Description) or ""
         local cb = (opts and opts.Callback) or function() end
+        local iconFn = (opts and opts.Icon) or nil
         table.insert(tabsData[tabName].widgets, {
             kind = "button",
             title = title,
             hint = desc,
             callback = cb,
+            icon = iconFn,
         })
         return { OnChanged = function() end }
     end
@@ -1250,7 +1572,7 @@ local Tabs = {
     Misc = makeTabProxy("Misc"),
 }
 
--- ═══════════════ RENDER DO CONTEÚDO ═══════════════
+-- ═══════════════ RENDER ═══════════════
 local function renderTab(tabName)
     for _, c in ipairs(contentHolder:GetChildren()) do
         c:Destroy()
@@ -1259,7 +1581,6 @@ local function renderTab(tabName)
     local data = tabsData[tabName]
     local widgets = data.widgets
 
-    -- tabs underline
     for name, tabWidget in pairs(S.tabWidgets) do
         local isActive = (name == tabName)
         tween(tabWidget.lbl, TWEEN_FAST, { TextColor3 = isActive and T.text or T.sub })
@@ -1267,31 +1588,23 @@ local function renderTab(tabName)
             Size = isActive and UDim2.new(1, -24, 0, 2) or UDim2.new(0, 0, 0, 2),
             BackgroundTransparency = isActive and 0 or 1,
         })
-        if tabWidget.icon then
-            for _, f in ipairs(tabWidget.icon:GetChildren()) do
-                if f:IsA("Frame") then
-                    if f:IsA("Frame") and not f:FindFirstChildOfClass("UIStroke") then
-                        tween(f, TWEEN_FAST, { BackgroundColor3 = isActive and T.accentLt or T.sub })
-                    end
-                end
-            end
-        end
     end
 
-    -- layout 2 colunas
     local pw = panel.Size.X.Offset
-    local cols = (pw >= 560) and 2 or 1
+    local cols = (pw >= 480) and 2 or 1
     local innerW = pw - GRID_PAD * 2
     local cardW = (cols == 2) and ((innerW - CARD_GAP) / 2) or innerW
 
     local curY = 8
     local colIdx = 0
+    local createdCards = {}
 
     for _, w in ipairs(widgets) do
         local x = GRID_PAD + colIdx * (cardW + CARD_GAP)
+        local card
         if w.kind == "toggle" then
             local currentValue = Options[w.id] and Options[w.id].Value or w.default
-            cToggle(contentHolder, x, curY, cardW, w.title, w.hint, currentValue, function()
+            card = cToggle(contentHolder, x, curY, cardW, w.title, w.hint, currentValue, function()
                 Options[w.id].Value = not Options[w.id].Value
                 for _, cb in ipairs(w.callbacks) do
                     safe(cb)
@@ -1302,15 +1615,31 @@ local function renderTab(tabName)
                     activeFeatures[w.id] = nil
                 end
                 updateStatusLabel()
-            end)
+            end, w.icon)
         elseif w.kind == "button" then
-            cButton(contentHolder, x, curY, cardW, w.title, w.hint, w.callback)
+            card = cButton(contentHolder, x, curY, cardW, w.title, w.hint, w.callback, w.icon)
         end
+        if card then table.insert(createdCards, card) end
         colIdx = colIdx + 1
         if colIdx >= cols then
             colIdx = 0
             curY = curY + CARD_H + CARD_GAP
         end
+    end
+
+    -- stagger animação
+    for i, card in ipairs(createdCards) do
+        card.BackgroundTransparency = 1
+        local origY = card.Position.Y.Offset
+        local origX = card.Position.X.Offset
+        card.Position = UDim2.new(0, origX, 0, origY + 12)
+        local strokeChild = card:FindFirstChildOfClass("UIStroke")
+        if strokeChild then strokeChild.Transparency = 1 end
+        task.delay(0.06 + (i - 1) * 0.04, function()
+            if not card.Parent then return end
+            tween(card, TWEEN_CARD, { BackgroundTransparency = 0, Position = UDim2.new(0, origX, 0, origY) })
+            if strokeChild then tween(strokeChild, TWEEN_CARD, { Transparency = 0 }) end
+        end)
     end
 end
 
@@ -1318,37 +1647,37 @@ end
 for _, tabName in ipairs(S.tabOrder) do
     local data = tabsData[tabName]
     local tabBtn = Instance.new("TextButton")
-    tabBtn.Size = UDim2.new(0, 100, 0, 32)
+    tabBtn.Size = UDim2.new(0, 110, 0, 34)
     tabBtn.BackgroundTransparency = 1
     tabBtn.BorderSizePixel = 0
     tabBtn.Text = ""
     tabBtn.AutoButtonColor = false
     tabBtn.Active = true
-    tabBtn.ZIndex = 6
+    tabBtn.ZIndex = 16
     tabBtn.Parent = tabsList
 
-    local tabIcon = data.icon(tabBtn, 12, T.sub)
-    tabIcon.Position = UDim2.new(0, 12, 0.5, -6)
-    tabIcon.ZIndex = 7
+    local tabIcon = data.icon(tabBtn, 13, T.sub)
+    tabIcon.Position = UDim2.new(0, 14, 0.5, -6.5)
+    tabIcon.ZIndex = 17
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -32, 1, 0)
-    lbl.Position = UDim2.new(0, 32, 0, 0)
+    lbl.Size = UDim2.new(1, -36, 1, 0)
+    lbl.Position = UDim2.new(0, 36, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = data.title
     lbl.TextColor3 = T.sub
     lbl.Font = T.fontBold
     lbl.TextSize = 10
     lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.ZIndex = 7
+    lbl.ZIndex = 17
     lbl.Parent = tabBtn
 
     local underline = Instance.new("Frame")
     underline.Size = UDim2.new(0, 0, 0, 2)
-    underline.Position = UDim2.new(0, 12, 1, -3)
+    underline.Position = UDim2.new(0, 14, 1, -4)
     underline.BackgroundColor3 = T.accent
     underline.BorderSizePixel = 0
-    underline.ZIndex = 8
+    underline.ZIndex = 18
     underline.Parent = tabBtn
     corner(underline, 1)
 
@@ -1357,10 +1686,7 @@ for _, tabName in ipairs(S.tabOrder) do
         renderTab(tabName)
     end)
 
-    S.tabWidgets[tabName] = {
-        bg = tabBtn, lbl = lbl, underline = underline, frame = tabBtn,
-        icon = tabIcon,
-    }
+    S.tabWidgets[tabName] = { bg = tabBtn, lbl = lbl, underline = underline, frame = tabBtn, icon = tabIcon }
 end
 
 -- ═══════════════ ABRIR / FECHAR ═══════════════
@@ -1536,24 +1862,20 @@ task.spawn(function()
 end)
 
 -- ════════════════════════════════════════════════════════════════
---  BACKEND ORIGINAL — The Button (lógica intacta)
+--  BACKEND ORIGINAL — The Button
 -- ════════════════════════════════════════════════════════════════
 
 local players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
--- // Item ESP
 local function clearESP()
     for _, item in pairs(workspace:GetDescendants()) do
-        if item.Name == "ESP_Folder" then
-            item:Destroy()
-        end
+        if item.Name == "ESP_Folder" then item:Destroy() end
     end
 end
 
 local function createESP(obj)
     local toolType = obj:GetAttribute("ToolType")
-
     if toolType and obj then
         local folder = obj:FindFirstChild("ESP_Folder")
         if not folder then
@@ -1590,7 +1912,6 @@ local function createESP(obj)
     end
 end
 
--- // Players ESP
 local function createPlayerESP(player)
     local folder = player.Character and player.Character:FindFirstChild("PlayerESP_Folder")
     if not folder then
@@ -1628,13 +1949,10 @@ end
 
 local function clearPlayerESP()
     for _, esp in pairs(workspace:GetDescendants()) do
-        if esp.Name == "PlayerESP_Folder" then
-            esp:Destroy()
-        end
+        if esp.Name == "PlayerESP_Folder" then esp:Destroy() end
     end
 end
 
--- // Get Items
 local lastPos
 local function getItems()
     lastPos = char:FindFirstChildWhichIsA("Humanoid").RootPart.CFrame
@@ -1653,18 +1971,19 @@ local function getItems()
     char:FindFirstChildWhichIsA("Humanoid").RootPart.CFrame = lastPos
 end
 
--- ═══════════════ REGISTRO DE FEATURES ═══════════════
+-- ═══════════════ REGISTRO DE FEATURES (com ícones únicos) ═══════════════
 do
-    local SpeedBoost = Tabs.Main:AddToggle("SpeedBoost", { Title = "Speed Boost", Default = false, Description = "boosts movement speed" })
-    local Noclip = Tabs.Main:AddToggle("Noclip", { Title = "Noclip", Default = false, Description = "walk through walls" })
-    local RmvFallDamage = Tabs.Main:AddToggle("RmvFallDamage", { Title = "Remove Fall Damage", Default = false, Description = "no fall damage" })
-    local ItemAura = Tabs.Main:AddToggle("ItemAura", { Title = "Item Aura", Default = false, Description = "auto-pickup nearby items" })
-    local InstantItem = Tabs.Main:AddToggle("InstantItem", { Title = "Instant Collect Items", Default = false, Description = "constantly collects items" })
+    local SpeedBoost = Tabs.Main:AddToggle("SpeedBoost", { Title = "Speed Boost", Default = false, Description = "boosts movement speed", Icon = Icons.speed })
+    local Noclip = Tabs.Main:AddToggle("Noclip", { Title = "Noclip", Default = false, Description = "walk through walls", Icon = Icons.noclip })
+    local RmvFallDamage = Tabs.Main:AddToggle("RmvFallDamage", { Title = "Remove Fall Damage", Default = false, Description = "no fall damage", Icon = Icons.fall })
+    local ItemAura = Tabs.Main:AddToggle("ItemAura", { Title = "Item Aura", Default = false, Description = "auto-pickup nearby items", Icon = Icons.aura })
+    local InstantItem = Tabs.Main:AddToggle("InstantItem", { Title = "Instant Collect Items", Default = false, Description = "constantly collects items", Icon = Icons.instant })
 
     Tabs.Main:AddButton({
         Title = "Collect All Items",
         Description = "teleports to every item and picks it up",
         Callback = function() getItems() end,
+        Icon = Icons.collect,
     })
 
     Tabs.Main:AddButton({
@@ -1677,6 +1996,7 @@ do
             game:GetService("Lighting").GlobalShadows = false
             game:GetService("Lighting").OutdoorAmbient = Color3.fromRGB(128, 128, 128)
         end,
+        Icon = Icons.fullbright,
     })
 
     getgenv().zone = false
@@ -1710,6 +2030,7 @@ do
                 getgenv().zone = false
             end
         end,
+        Icon = Icons.safe,
     })
 
     Tabs.Main:AddButton({
@@ -1723,10 +2044,11 @@ do
                 end
             end
         end,
+        Icon = Icons.mine,
     })
 
-    local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown" })
-    local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely" })
+    local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown", Icon = Icons.cooldown })
+    local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely", Icon = Icons.jump })
 
     local infJump
     infJumpDebounce = false
@@ -1748,8 +2070,8 @@ do
         end
     end)
 
-    local ItemESP = Tabs.Esp:AddToggle("ItemESP", { Title = "Items ESP", Default = false, Description = "highlight items on the map" })
-    local PlayerESP = Tabs.Esp:AddToggle("PlayerESP", { Title = "Players ESP", Default = false, Description = "highlight players with health" })
+    local ItemESP = Tabs.Esp:AddToggle("ItemESP", { Title = "Items ESP", Default = false, Description = "highlight items on the map", Icon = Icons.espItem })
+    local PlayerESP = Tabs.Esp:AddToggle("PlayerESP", { Title = "Players ESP", Default = false, Description = "highlight players with health", Icon = Icons.espPlayer })
 
     local playerESPUpdate
     PlayerESP:OnChanged(function()
@@ -1807,6 +2129,7 @@ do
             hum:SetAttribute("MaxStamina", math.huge)
             hum:SetAttribute("Stamina", math.huge)
         end,
+        Icon = Icons.stamina,
     })
 
     Tabs.Misc:AddButton({
@@ -1815,6 +2138,7 @@ do
         Callback = function()
             hum:SetAttribute("InventorySize", math.huge)
         end,
+        Icon = Icons.inventory,
     })
 
     local Noclipping = nil
