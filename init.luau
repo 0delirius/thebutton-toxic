@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v3.7                               ║
+    ║   TOXIC · v3.8                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ║   + Fly module (FLY GUI V3 by XNEO)          ║
@@ -23,7 +23,7 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v3.7"
+local VERSION = "v3.8"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -82,11 +82,23 @@ local S = {
     booted = false,
     activeTab = "Move",
     fps = 0, ping = nil,
-    dragging = { fb = false, panel = false, fly = false, flyMini = false },
     tabWidgets = {},
     options = {},
     activeFeatures = {},
     tabOrder = { "Move", "Items", "Visual", "Combat" },
+    draggable = {
+        floatBtn = nil,
+        panelHeader = nil,
+        flyHeader = nil,
+        flyMini = nil,
+    },
+    dragState = {
+        active = false,
+        target = nil,     -- "float" | "panel" | "fly" | "flyMini"
+        start = nil,
+        startPos = nil,
+        moved = false,
+    },
 }
 
 -- ═══════════════ UTIL ═══════════════
@@ -160,7 +172,13 @@ local function mkDot(parent, size, color)
     return d
 end
 
--- ═══════════════ GUI PARENT + CLEANUP ═══════════════
+local function pointInFrame(frame, x, y)
+    if not frame or not frame.Visible then return false end
+    local ap, as = frame.AbsolutePosition, frame.AbsoluteSize
+    return x >= ap.X and x <= ap.X + as.X and y >= ap.Y and y <= ap.Y + as.Y
+end
+
+-- ═══════════════ GUI PARENT ═══════════════
 if getgenv().Toxic_UI then
     pcall(function() getgenv().Toxic_UI:Destroy() end)
 end
@@ -179,14 +197,13 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = guiParent()
 getgenv().Toxic_UI = gui
 
--- ═══════════════ VIEWPORT ═══════════════
 local function updateViewport()
     local cam = Workspace.CurrentCamera
     if cam then S.vpSize = cam.ViewportSize end
 end
 updateViewport()
 
--- ═══════════════ BUBBLES LAYER ═══════════════
+-- ═══════════════ BUBBLES ═══════════════
 local function createBubbleLayer(parent, zIndex, opts)
     opts = opts or {}
     local layer = Instance.new("Frame")
@@ -857,7 +874,7 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════ FLOAT BUTTON ═══════════════
+-- ═══════════════ FLOAT BUTTON (T) ═══════════════
 local floatBtn = Instance.new("TextButton")
 floatBtn.Size = UDim2.new(0, 44, 0, 44)
 floatBtn.Position = UDim2.new(0, 16, 0.5, -22)
@@ -905,16 +922,7 @@ local function pulseFloatBtn()
     end)
 end
 
-local floatDrag = { active = false, moved = false, start = nil, startPos = nil }
-
-floatBtn.InputBegan:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1
-    and input.UserInputType ~= Enum.UserInputType.Touch then return end
-    floatDrag.active = true
-    floatDrag.moved = false
-    floatDrag.start = input.Position
-    floatDrag.startPos = floatBtn.Position
-end)
+S.draggable.floatBtn = floatBtn
 
 -- ═══════════════ TOAST INSTANCE ═══════════════
 toast = Instance.new("Frame")
@@ -1001,25 +1009,16 @@ end
 
 createBubbleLayer(panel, 90, { rate = 0.5, maxSize = 5, minSize = 2, transparency = 0.85 })
 
-local panelDragBtn = Instance.new("TextButton")
-panelDragBtn.Name = "PanelDragBtn"
-panelDragBtn.Size = UDim2.new(1, 0, 0, HEADER_H)
-panelDragBtn.Position = UDim2.new(0, 0, 0, 0)
-panelDragBtn.BackgroundTransparency = 1
-panelDragBtn.Text = ""
-panelDragBtn.AutoButtonColor = false
-panelDragBtn.Active = true
-panelDragBtn.ZIndex = 11
-panelDragBtn.Parent = panel
-corner(panelDragBtn, 18)
-
-panelDragBtn.InputBegan:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1
-    and input.UserInputType ~= Enum.UserInputType.Touch then return end
-    S.dragging.panel = true
-    S.dragging.panelStart = input.Position
-    S.dragging.panelStartPos = panel.Position
-end)
+-- header drag zone (frame invisível — drag é capturado via UIS global)
+local panelHeader = Instance.new("Frame")
+panelHeader.Name = "PanelHeader"
+panelHeader.Size = UDim2.new(1, 0, 0, HEADER_H)
+panelHeader.Position = UDim2.new(0, 0, 0, 0)
+panelHeader.BackgroundTransparency = 1
+panelHeader.Active = false
+panelHeader.ZIndex = 10
+panelHeader.Parent = panel
+S.draggable.panelHeader = panelHeader
 
 local headerLogo = Instance.new("Frame")
 headerLogo.Size = UDim2.new(0, 34, 0, 34)
@@ -1028,7 +1027,7 @@ headerLogo.BackgroundColor3 = T.accent
 headerLogo.BorderSizePixel = 0
 headerLogo.Active = false
 headerLogo.ZIndex = 12
-headerLogo.Parent = panelDragBtn
+headerLogo.Parent = panel
 corner(headerLogo, 10)
 gradient3(headerLogo, T.accentLt, T.accent, T.accentDk, 135)
 local headerLogoStroke = stroke(headerLogo, T.accentLt, 1.2, 0.55)
@@ -1054,9 +1053,9 @@ headerLogoGlyph.Active = false
 headerLogoGlyph.ZIndex = 13
 headerLogoGlyph.Parent = headerLogo
 
-local brandLabel = mkLabel(panelDragBtn, BRAND, 62, 10, 200, 22, 18, T.text, true)
+local brandLabel = mkLabel(panel, BRAND, 62, 10, 200, 22, 18, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panelDragBtn, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 34, 260, 13, 9, T.subDim, false)
+local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 34, 260, 13, 9, T.subDim, false)
 subLabel.ZIndex = 12
 
 local closeBtn = Instance.new("TextButton")
@@ -1636,7 +1635,7 @@ closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
 
 floatBtn.MouseButton1Click:Connect(function()
     if S.splashActive then return end
-    if floatDrag.moved then return end
+    if S.dragState.moved and S.dragState.target == "float" then return end
     setOpen(not S.panelOpen)
 end)
 
@@ -2101,7 +2100,7 @@ end)
 
 -- ════════════════════════════════════════════════════════════════
 --  FLY MODULE · backend original (FLY GUI V3 by XNEO)
---  + UI padronizada TOXIC (v3.7)
+--  + UI padronizada TOXIC (v3.8)
 -- ════════════════════════════════════════════════════════════════
 
 speeds = 1
@@ -2115,6 +2114,7 @@ local flySpeedLabel  = nil
 local flyOpenState   = false
 local flyMinimized   = false
 local flyUIHidden    = false
+local flyHeaderFrame = nil
 
 local FLY_W       = 220
 local FLY_H       = 186
@@ -2371,17 +2371,17 @@ local function buildFlyPanel()
 
     createBubbleLayer(f, 90, { rate = 0.55, maxSize = 4, minSize = 2, transparency = 0.85 })
 
-    local headerDrag = Instance.new("TextButton")
-    headerDrag.Name = "FlyHeaderDrag"
-    headerDrag.Size = UDim2.new(1, 0, 0, 34)
-    headerDrag.Position = UDim2.new(0, 0, 0, 0)
-    headerDrag.BackgroundTransparency = 1
-    headerDrag.Text = ""
-    headerDrag.AutoButtonColor = false
-    headerDrag.Active = true
-    headerDrag.ZIndex = 41
-    headerDrag.Parent = f
-    corner(headerDrag, 14)
+    -- header visual (drag é capturado via UIS global)
+    local headerFrame = Instance.new("Frame")
+    headerFrame.Name = "FlyHeader"
+    headerFrame.Size = UDim2.new(1, 0, 0, 34)
+    headerFrame.Position = UDim2.new(0, 0, 0, 0)
+    headerFrame.BackgroundTransparency = 1
+    headerFrame.Active = false
+    headerFrame.ZIndex = 41
+    headerFrame.Parent = f
+    flyHeaderFrame = headerFrame
+    S.draggable.flyHeader = headerFrame
 
     for i = 0, 2 do
         local grip = Instance.new("Frame")
@@ -2392,11 +2392,11 @@ local function buildFlyPanel()
         grip.BorderSizePixel = 0
         grip.Active = false
         grip.ZIndex = 42
-        grip.Parent = headerDrag
+        grip.Parent = headerFrame
         corner(grip, 1.5)
     end
 
-    local dot = mkDot(headerDrag, 6, T.accent)
+    local dot = mkDot(headerFrame, 6, T.accent)
     dot.Position = UDim2.new(0, 12, 0.5, -3)
     dot.ZIndex = 42
     stroke(dot, T.accentLt, 2, 0.5)
@@ -2410,19 +2410,11 @@ local function buildFlyPanel()
         end
     end)
 
-    local title = mkLabel(headerDrag, "FLY", 24, 0, 40, 34, 11, T.text, true)
+    local title = mkLabel(headerFrame, "FLY", 24, 0, 40, 34, 11, T.text, true)
     title.ZIndex = 42
 
-    local statusTxt = mkLabel(headerDrag, "active", 52, 0, 50, 34, 9, T.accentLt, false)
+    local statusTxt = mkLabel(headerFrame, "active", 52, 0, 50, 34, 9, T.accentLt, false)
     statusTxt.ZIndex = 42
-
-    headerDrag.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        S.dragging.fly = true
-        S.dragging.flyStart = input.Position
-        S.dragging.flyStartPos = f.Position
-    end)
 
     local minBtn = Instance.new("TextButton")
     minBtn.Size = UDim2.new(0, 24, 0, 24)
@@ -2732,18 +2724,8 @@ local function buildFlyPanel()
         tween(f, TWEEN_POP, { Size = UDim2.new(0, FLY_W, 0, FLY_H), BackgroundTransparency = 0 })
     end)
 
-    mini.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        if miniExpand.AbsolutePosition and input.Position.X > miniExpand.AbsolutePosition.X then
-            return
-        end
-        S.dragging.flyMini = true
-        S.dragging.flyMiniStart = input.Position
-        S.dragging.flyMiniStartPos = mini.Position
-    end)
-
     flyMini = mini
+    S.draggable.flyMini = mini
     return f
 end
 
@@ -2786,55 +2768,156 @@ local function closeFlyPanel(hard)
     flyUIHidden  = hard and true or false
 end
 
+-- ═══════════════ SISTEMA DE DRAG GLOBAL ═══════════════
+-- Captura input ANTES de qualquer GUI. Verifica se o ponto caiu
+-- dentro de um dos headers arrastáveis e NÃO em cima de um botão.
+
+local function isOverAnyControl(pos, controls)
+    for _, c in ipairs(controls) do
+        if c and c.Parent and c.Visible then
+            local ap, as = c.AbsolutePosition, c.AbsoluteSize
+            if pos.X >= ap.X and pos.X <= ap.X + as.X
+               and pos.Y >= ap.Y and pos.Y <= ap.Y + as.Y then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Lista dinâmica de controles (preenchida em runtime)
+local function getControlsFor(target)
+    if target == "panel" then
+        return { closeBtn }
+    elseif target == "fly" then
+        if flyPanel then
+            local out = {}
+            for _, ch in ipairs(flyPanel:GetChildren()) do
+                if ch:IsA("TextButton") then table.insert(out, ch) end
+            end
+            -- também os botões dos rows
+            for _, ch in ipairs(flyPanel:GetChildren()) do
+                if ch:IsA("Frame") and ch ~= flyHeaderFrame then
+                    for _, sub in ipairs(ch:GetChildren()) do
+                        if sub:IsA("TextButton") then table.insert(out, sub) end
+                    end
+                end
+            end
+            return out
+        end
+    elseif target == "flyMini" then
+        if flyMini then
+            local out = {}
+            for _, ch in ipairs(flyMini:GetChildren()) do
+                if ch:IsA("TextButton") then table.insert(out, ch) end
+            end
+            return out
+        end
+    elseif target == "float" then
+        return {}   -- floatBtn é o próprio botão; sempre aceita drag
+    end
+    return {}
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if S.splashActive then return end
+
+    local pos = input.Position
+
+    -- 1) Float button
+    if S.draggable.floatBtn and S.draggable.floatBtn.Visible then
+        if pointInFrame(S.draggable.floatBtn, pos.X, pos.Y) then
+            S.dragState.active = true
+            S.dragState.target = "float"
+            S.dragState.start = pos
+            S.dragState.startPos = S.draggable.floatBtn.Position
+            S.dragState.moved = false
+            return
+        end
+    end
+
+    -- 2) Panel header
+    if S.panelOpen and S.draggable.panelHeader then
+        if pointInFrame(S.draggable.panelHeader, pos.X, pos.Y) then
+            local ctrls = getControlsFor("panel")
+            if not isOverAnyControl(pos, ctrls) then
+                S.dragState.active = true
+                S.dragState.target = "panel"
+                S.dragState.start = pos
+                S.dragState.startPos = panel.Position
+                S.dragState.moved = false
+                return
+            end
+        end
+    end
+
+    -- 3) Fly header (expandido)
+    if flyPanel and flyPanel.Visible and S.draggable.flyHeader then
+        if pointInFrame(S.draggable.flyHeader, pos.X, pos.Y) then
+            local ctrls = getControlsFor("fly")
+            if not isOverAnyControl(pos, ctrls) then
+                S.dragState.active = true
+                S.dragState.target = "fly"
+                S.dragState.start = pos
+                S.dragState.startPos = flyPanel.Position
+                S.dragState.moved = false
+                return
+            end
+        end
+    end
+
+    -- 4) Fly mini (pílula)
+    if flyMini and flyMini.Visible then
+        if pointInFrame(flyMini, pos.X, pos.Y) then
+            local ctrls = getControlsFor("flyMini")
+            if not isOverAnyControl(pos, ctrls) then
+                S.dragState.active = true
+                S.dragState.target = "flyMini"
+                S.dragState.start = pos
+                S.dragState.startPos = flyMini.Position
+                S.dragState.moved = false
+                return
+            end
+        end
+    end
+end)
+
 UserInputService.InputChanged:Connect(function(input)
+    if not S.dragState.active then return end
     if input.UserInputType ~= Enum.UserInputType.MouseMovement
     and input.UserInputType ~= Enum.UserInputType.Touch then return end
+
     local vp = S.vpSize
     if vp.X <= 0 then return end
 
-    if floatDrag.active and floatBtn.Visible then
-        local d = input.Position - floatDrag.start
-        if not floatDrag.moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
-            floatDrag.moved = true
-        end
-        if floatDrag.moved then
-            local baseX = floatDrag.startPos.X.Scale * vp.X + floatDrag.startPos.X.Offset
-            local baseY = floatDrag.startPos.Y.Scale * vp.Y + floatDrag.startPos.Y.Offset
-            local nx = math.clamp(baseX + d.X, 0, vp.X - 44)
-            local ny = math.clamp(baseY + d.Y, 0, vp.Y - 44)
-            floatBtn.Position = UDim2.new(0, nx, 0, ny)
-            floatDot.Position = UDim2.new(0, nx + 35, 0, ny + 37)
-        end
+    local d = input.Position - S.dragState.start
+    if not S.dragState.moved and (math.abs(d.X) > 3 or math.abs(d.Y) > 3) then
+        S.dragState.moved = true
     end
+    if not S.dragState.moved then return end
 
-    if S.dragging.panel then
-        local d = input.Position - S.dragging.panelStart
-        local pw = panel.Size.X.Offset
-        local ph = panel.Size.Y.Offset
-        local baseX = S.dragging.panelStartPos.X.Scale * vp.X + S.dragging.panelStartPos.X.Offset
-        local baseY = S.dragging.panelStartPos.Y.Scale * vp.Y + S.dragging.panelStartPos.Y.Offset
+    local baseX = S.dragState.startPos.X.Scale * vp.X + S.dragState.startPos.X.Offset
+    local baseY = S.dragState.startPos.Y.Scale * vp.Y + S.dragState.startPos.Y.Offset
+
+    if S.dragState.target == "float" then
+        local nx = math.clamp(baseX + d.X, 0, vp.X - 44)
+        local ny = math.clamp(baseY + d.Y, 0, vp.Y - 44)
+        floatBtn.Position = UDim2.new(0, nx, 0, ny)
+        floatDot.Position = UDim2.new(0, nx + 35, 0, ny + 37)
+    elseif S.dragState.target == "panel" then
+        local pw, ph = panel.Size.X.Offset, panel.Size.Y.Offset
         local nx = math.clamp(baseX + d.X, -vp.X / 2 + pw / 2, vp.X / 2 - pw / 2)
         local ny = math.clamp(baseY + d.Y, -vp.Y / 2 + ph / 2, vp.Y / 2 - ph / 2)
         panel.Position = UDim2.new(0.5, nx, 0.5, ny)
-    end
-
-    if S.dragging.fly and flyPanel then
-        local d = input.Position - S.dragging.flyStart
-        local fw = flyPanel.Size.X.Offset
-        local fh = flyPanel.Size.Y.Offset
-        local baseX = S.dragging.flyStartPos.X.Scale * vp.X + S.dragging.flyStartPos.X.Offset
-        local baseY = S.dragging.flyStartPos.Y.Scale * vp.Y + S.dragging.flyStartPos.Y.Offset
+    elseif S.dragState.target == "fly" and flyPanel then
+        local fw, fh = flyPanel.Size.X.Offset, flyPanel.Size.Y.Offset
         local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
         local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
         flyPanel.Position = UDim2.new(0, nx, 0, ny)
-    end
-
-    if S.dragging.flyMini and flyMini then
-        local d = input.Position - S.dragging.flyMiniStart
-        local fw = flyMini.Size.X.Offset
-        local fh = flyMini.Size.Y.Offset
-        local baseX = S.dragging.flyMiniStartPos.X.Scale * vp.X + S.dragging.flyMiniStartPos.X.Offset
-        local baseY = S.dragging.flyMiniStartPos.Y.Scale * vp.Y + S.dragging.flyMiniStartPos.Y.Offset
+    elseif S.dragState.target == "flyMini" and flyMini then
+        local fw, fh = flyMini.Size.X.Offset, flyMini.Size.Y.Offset
         local nx = math.clamp(baseX + d.X, 0, vp.X - fw)
         local ny = math.clamp(baseY + d.Y, 0, vp.Y - fh)
         flyMini.Position = UDim2.new(0, nx, 0, ny)
@@ -2844,16 +2927,22 @@ end)
 UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
-        S.dragging.fly = false
-        S.dragging.flyMini = false
-        S.dragging.panel = false
-        if floatDrag.active then
-            floatDrag.active = false
-            task.delay(0.05, function() floatDrag.moved = false end)
+        if S.dragState.active then
+            local wasMoved = S.dragState.moved
+            local target = S.dragState.target
+            S.dragState.active = false
+            S.dragState.target = nil
+            -- guard pro click do float (não abrir se foi drag)
+            if target == "float" and wasMoved then
+                task.delay(0.05, function() S.dragState.moved = false end)
+            else
+                S.dragState.moved = false
+            end
         end
     end
 end)
 
+-- ═══════════════ CharacterAdded reset ═══════════════
 plr.CharacterAdded:Connect(function(newChar)
     task.wait(0.7)
     if plr.Character then
@@ -2864,6 +2953,7 @@ plr.CharacterAdded:Connect(function(newChar)
     end
 end)
 
+-- ═══════════════ Card Fly ═══════════════
 local Fly = Tabs.Move:AddToggle("Fly", {
     Title = "Fly",
     Default = false,
