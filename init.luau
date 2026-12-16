@@ -17,6 +17,11 @@ local plr = Players.LocalPlayer
 local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
+-- tenta fechar a UI do executor (Delta e compatíveis)
+pcall(function()
+    if hideUI then hideUI() end
+end)
+
 -- ═══════════════ BRAND ═══════════════
 local VERSION = "v2.0"
 local BRAND   = "TOXIC"
@@ -94,7 +99,7 @@ local S = {
     booted = false,
     activeTab = "Main",
     fps = 0, ping = nil,
-    dragging = { fb = false, panel = false },
+    dragging = { fb = false, panel = false, fly = false },
     tabWidgets = {},
     options = {},
     activeFeatures = {},
@@ -192,53 +197,77 @@ do
         b.Parent = p
         return b
     end
+    local function vbar(p, x, y, w, h, color)
+        local b = Instance.new("Frame")
+        b.Size = UDim2.new(0, w, 0, h)
+        b.Position = UDim2.new(0, x, 0, y)
+        b.BackgroundColor3 = color
+        b.BorderSizePixel = 0
+        b.Parent = p
+        return b
+    end
+    local function round(p, x, y, w, h, r, color, thickness)
+        local c = Instance.new("Frame")
+        c.Position = UDim2.new(0, x, 0, y)
+        c.Size = UDim2.new(0, w, 0, h)
+        c.BackgroundTransparency = 1
+        c.Parent = p
+        local uc = Instance.new("UICorner")
+        uc.CornerRadius = UDim.new(0, r)
+        uc.Parent = c
+        local s = Instance.new("UIStroke")
+        s.Color = color
+        s.Thickness = thickness or 1.6
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        s.Parent = c
+        return c
+    end
+    local function dot(p, x, y, d, color)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(0, d, 0, d)
+        f.Position = UDim2.new(0, x, 0, y)
+        f.BackgroundColor3 = color
+        f.BorderSizePixel = 0
+        f.Parent = p
+        local uc = Instance.new("UICorner")
+        uc.CornerRadius = UDim.new(0, d)
+        uc.Parent = f
+        return f
+    end
 
-    -- tabs
+    -- ── tabs ──────────────────────────────────────────
+    -- Main: menu (3 barras iguais)
     function Icons.main(parent, size, color)
         local f = base(parent, size)
         for i = 0, 2 do
-            bar(f, size * 0.1, size * (0.22 + i * 0.24), size * (0.35 + i * 0.22), 1.6, color)
+            bar(f, size * 0.16, size * (0.24 + i * 0.24), size * 0.68, 1.8, color)
         end
         return f
     end
 
+    -- Esp: anel + ponto
     function Icons.esp(parent, size, color)
         local f = base(parent, size)
-        local ring = Instance.new("Frame")
-        ring.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
-        ring.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
-        ring.BackgroundTransparency = 1
-        ring.Parent = f
-        corner(ring, size * 0.31)
-        stroke(ring, color, 1.6)
-        local dot = Instance.new("Frame")
-        dot.Size = UDim2.new(0, size * 0.18, 0, size * 0.18)
-        dot.Position = UDim2.new(0, size * 0.41, 0, size * 0.41)
-        dot.BackgroundColor3 = color
-        dot.BorderSizePixel = 0
-        dot.Parent = f
-        corner(dot, size * 0.09)
+        local ring = round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.31, color, 1.6)
+        dot(f, size * 0.41, size * 0.41, size * 0.18, color)
         return f
     end
 
-    -- Misc: 3 linhas + 3 dots alinhados (dots na mesma coluna, à esquerda das barras)
+    -- Misc: engrenagem (quadrado + 4 pinos + furo)
     function Icons.misc(parent, size, color)
         local f = base(parent, size)
-        for i = 0, 2 do
-            local y = size * (0.24 + i * 0.24)
-            local dot = Instance.new("Frame")
-            dot.Size = UDim2.new(0, size * 0.16, 0, size * 0.16)
-            dot.Position = UDim2.new(0, size * 0.12, 0, y - size * 0.02)
-            dot.BackgroundColor3 = color
-            dot.BorderSizePixel = 0
-            dot.Parent = f
-            corner(dot, size * 0.08)
-            bar(f, size * 0.38, y + size * 0.06, size * 0.5, 1.6, color)
-        end
+        local c = round(f, size * 0.28, size * 0.28, size * 0.44, size * 0.44, size * 0.12, color, 1.6)
+        -- 4 pinos (top, bottom, left, right)
+        bar(f, size * 0.44, size * 0.10, size * 0.12, size * 0.18, color)     -- topo
+        bar(f, size * 0.44, size * 0.72, size * 0.12, size * 0.18, color)     -- base
+        vbar(f, size * 0.10, size * 0.44, size * 0.18, size * 0.12, color)    -- esq
+        vbar(f, size * 0.72, size * 0.44, size * 0.18, size * 0.12, color)    -- dir
+        -- furo central
+        dot(f, size * 0.42, size * 0.42, size * 0.16, T.input)
         return f
     end
 
-    -- feedback
+    -- ── feedback ──────────────────────────────────────
     function Icons.check(parent, size, color)
         local f = base(parent, size)
         local l1 = Instance.new("Frame")
@@ -273,41 +302,29 @@ do
         return f
     end
 
-    -- FEATURE ICONS (únicos por feature)
+    -- ── feature icons ────────────────────────────────
 
-    -- Speed Boost: setas duplas para frente
+    -- Speed Boost: 2 chevrons >>
     function Icons.speed(parent, size, color)
         local f = base(parent, size)
         for i = 0, 1 do
-            local l = Instance.new("Frame")
-            l.Size = UDim2.new(0, size * 0.28, 0, 2)
-            l.Position = UDim2.new(0, size * (0.28 + i * 0.28), 0, size * 0.5 - 1)
-            l.BackgroundColor3 = color
-            l.BorderSizePixel = 0
-            l.Rotation = -45
-            l.Parent = f
-            local l2 = Instance.new("Frame")
-            l2.Size = UDim2.new(0, size * 0.28, 0, 2)
-            l2.Position = UDim2.new(0, size * (0.28 + i * 0.28), 0, size * 0.5 - 1)
-            l2.BackgroundColor3 = color
-            l2.BorderSizePixel = 0
-            l2.Rotation = 45
-            l2.Parent = f
+            local cx = size * (0.26 + i * 0.24)
+            local a = bar(f, cx, size * 0.28, size * 0.22, 1.8, color)
+            a.Rotation = 45
+            a.AnchorPoint = Vector2.new(0.5, 0.5)
+            a.Position = UDim2.new(0, cx, 0, size * 0.5)
+            local b = bar(f, cx, size * 0.28, size * 0.22, 1.8, color)
+            b.Rotation = -45
+            b.AnchorPoint = Vector2.new(0.5, 0.5)
+            b.Position = UDim2.new(0, cx, 0, size * 0.5)
         end
         return f
     end
 
-    -- Noclip: quadrado vazado com seta atravessando
+    -- Noclip: quadrado vazado + seta atravessando
     function Icons.noclip(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
-        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
-        c.BackgroundTransparency = 1
-        c.Parent = f
-        corner(c, size * 0.08)
-        stroke(c, color, 1.5)
-        -- seta atravessando
+        round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.08, color, 1.5)
         bar(f, size * 0.28, size * 0.49, size * 0.44, 2, color)
         local h1 = bar(f, size * 0.55, size * 0.36, size * 0.24, 2, color)
         h1.Rotation = 45
@@ -316,87 +333,61 @@ do
         return f
     end
 
-    -- Remove Fall Damage: seta para baixo com X
+    -- Remove Fall Damage: seta pra baixo + X no canto
     function Icons.fall(parent, size, color)
         local f = base(parent, size)
-        bar(f, size * 0.49, size * 0.18, 2, size * 0.42, color)
-        local h1 = bar(f, size * 0.36, size * 0.52, size * 0.24, 2, color)
+        -- seta
+        vbar(f, size * 0.44, size * 0.16, 2, size * 0.4, color)
+        local h1 = bar(f, size * 0.32, size * 0.46, size * 0.22, 2, color)
         h1.Rotation = 45
-        local h2 = bar(f, size * 0.62, size * 0.52, size * 0.24, 2, color)
+        local h2 = bar(f, size * 0.56, size * 0.46, size * 0.22, 2, color)
         h2.Rotation = -45
-        -- X embaixo
-        local x1 = bar(f, size * 0.35, size * 0.78, size * 0.3, 2, color)
+        -- X pequeno no canto inferior direito
+        local x1 = bar(f, size * 0.64, size * 0.7, size * 0.22, 2, color)
         x1.Rotation = 45
-        local x2 = bar(f, size * 0.35, size * 0.78, size * 0.3, 2, color)
+        local x2 = bar(f, size * 0.64, size * 0.7, size * 0.22, 2, color)
         x2.Rotation = -45
         return f
     end
 
-    -- Item Aura: círculo central com raios (aura)
+    -- Item Aura: 3 círculos concêntricos
     function Icons.aura(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.3, 0, size * 0.3)
-        c.Position = UDim2.new(0, size * 0.35, 0, size * 0.35)
-        c.BackgroundColor3 = color
-        c.BorderSizePixel = 0
-        c.Parent = f
-        corner(c, size * 0.15)
-        for i = 0, 3 do
-            local ang = i * (math.pi / 2)
-            local r = bar(f, size * 0.5 + math.cos(ang) * size * 0.38 - 1,
-                             size * 0.5 + math.sin(ang) * size * 0.38 - 1, 2, 2, color)
-            r.AnchorPoint = Vector2.new(0.5, 0.5)
-        end
+        round(f, size * 0.12, size * 0.12, size * 0.76, size * 0.76, size * 0.38, color, 1.2)
+        round(f, size * 0.26, size * 0.26, size * 0.48, size * 0.48, size * 0.24, color, 1.6)
+        dot(f, size * 0.42, size * 0.42, size * 0.16, color)
         return f
     end
 
-    -- Instant Collect: raio
+    -- Instant Collect: raio em zigue-zague (3 segmentos)
     function Icons.instant(parent, size, color)
         local f = base(parent, size)
-        local l1 = Instance.new("Frame")
-        l1.Size = UDim2.new(0, size * 0.16, 0, size * 0.35)
-        l1.Position = UDim2.new(0, size * 0.42, 0, size * 0.15)
-        l1.BackgroundColor3 = color
-        l1.BorderSizePixel = 0
-        l1.Rotation = 25
-        l1.Parent = f
-        local l2 = Instance.new("Frame")
-        l2.Size = UDim2.new(0, size * 0.16, 0, size * 0.42)
-        l2.Position = UDim2.new(0, size * 0.48, 0, size * 0.42)
-        l2.BackgroundColor3 = color
-        l2.BorderSizePixel = 0
-        l2.Rotation = -25
-        l2.Parent = f
+        local s1 = bar(f, size * 0.42, size * 0.12, size * 0.14, size * 0.3, color)
+        s1.Rotation = 25
+        local s2 = bar(f, size * 0.42, size * 0.38, size * 0.14, size * 0.3, color)
+        s2.Rotation = -25
+        local s3 = bar(f, size * 0.42, size * 0.64, size * 0.14, size * 0.3, color)
+        s3.Rotation = 25
         return f
     end
 
-    -- Collect All: caixa + setas
+    -- Collect All: caixa + seta pra dentro
     function Icons.collect(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.5, 0, size * 0.5)
-        c.Position = UDim2.new(0, size * 0.25, 0, size * 0.25)
-        c.BackgroundTransparency = 1
-        c.Parent = f
-        corner(c, size * 0.08)
-        stroke(c, color, 1.5)
-        bar(f, size * 0.32, size * 0.5, size * 0.36, 2, color)
-        local h = bar(f, size * 0.55, size * 0.4, size * 0.2, 2, color)
-        h.Rotation = -45
+        round(f, size * 0.22, size * 0.34, size * 0.56, size * 0.48, size * 0.08, color, 1.5)
+        -- seta pra dentro (de cima)
+        vbar(f, size * 0.49, size * 0.12, 2, size * 0.28, color)
+        local h1 = bar(f, size * 0.38, size * 0.34, size * 0.16, 2, color)
+        h1.Rotation = -45
+        local h2 = bar(f, size * 0.54, size * 0.34, size * 0.16, 2, color)
+        h2.Rotation = 45
         return f
     end
 
     -- Fullbright: sol
     function Icons.fullbright(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
-        c.Position = UDim2.new(0, size * 0.29, 0, size * 0.29)
-        c.BackgroundColor3 = color
-        c.BorderSizePixel = 0
-        c.Parent = f
-        corner(c, size * 0.21)
+        dot(f, size * 0.29, size * 0.29, size * 0.42, color)
         for i = 0, 7 do
             local ang = i * (math.pi / 4)
             local ray = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
@@ -411,34 +402,29 @@ do
     -- Safe Zone: escudo (retângulo superior + ponta inferior)
     function Icons.safe(parent, size, color)
         local f = base(parent, size)
-        local top = Instance.new("Frame")
-        top.Size = UDim2.new(0, size * 0.5, 0, size * 0.34)
-        top.Position = UDim2.new(0, size * 0.25, 0, size * 0.18)
-        top.BackgroundTransparency = 1
-        top.Parent = f
-        corner(top, size * 0.08)
-        stroke(top, color, 1.6)
+        round(f, size * 0.25, size * 0.16, size * 0.5, size * 0.38, size * 0.08, color, 1.6)
+        -- ponta inferior (losango achatado)
         local tip = Instance.new("Frame")
-        tip.Size = UDim2.new(0, size * 0.36, 0, size * 0.36)
-        tip.Position = UDim2.new(0, size * 0.32, 0, size * 0.44)
+        tip.Size = UDim2.new(0, size * 0.34, 0, size * 0.34)
+        tip.Position = UDim2.new(0, size * 0.33, 0, size * 0.46)
         tip.BackgroundTransparency = 1
         tip.Parent = f
-        corner(tip, size * 0.06)
-        stroke(tip, color, 1.6)
+        local uc = Instance.new("UICorner")
+        uc.CornerRadius = UDim.new(0, size * 0.06)
+        uc.Parent = tip
+        local s = Instance.new("UIStroke")
+        s.Color = color
+        s.Thickness = 1.6
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        s.Parent = tip
         tip.Rotation = 45
         return f
     end
 
-    -- Visible Landmines: mina (círculo com pinos)
+    -- Visible Landmines: mina (círculo + pinos)
     function Icons.mine(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.36, 0, size * 0.36)
-        c.Position = UDim2.new(0, size * 0.32, 0, size * 0.32)
-        c.BackgroundTransparency = 1
-        c.Parent = f
-        corner(c, size * 0.18)
-        stroke(c, color, 1.6)
+        round(f, size * 0.32, size * 0.32, size * 0.36, size * 0.36, size * 0.18, color, 1.6)
         for i = 0, 7 do
             local ang = i * (math.pi / 4)
             local sp = bar(f, size * 0.5 + math.cos(ang) * size * 0.36 - 1,
@@ -453,55 +439,32 @@ do
     -- Items ESP: olho (oval + pupila)
     function Icons.espItem(parent, size, color)
         local f = base(parent, size)
-        local eye = Instance.new("Frame")
-        eye.Size = UDim2.new(0, size * 0.7, 0, size * 0.42)
-        eye.Position = UDim2.new(0, size * 0.15, 0, size * 0.29)
-        eye.BackgroundTransparency = 1
-        eye.Parent = f
-        corner(eye, size * 0.21)
-        stroke(eye, color, 1.6)
-        local pupil = mkDot(f, size * 0.2, color)
-        pupil.Position = UDim2.new(0, size * 0.4, 0, size * 0.4)
+        round(f, size * 0.15, size * 0.29, size * 0.7, size * 0.42, size * 0.21, color, 1.6)
+        dot(f, size * 0.4, size * 0.4, size * 0.2, color)
         return f
     end
 
-    -- Players ESP: usuário
+    -- Players ESP: cabeça + ombros
     function Icons.espPlayer(parent, size, color)
         local f = base(parent, size)
-        local head = Instance.new("Frame")
-        head.Size = UDim2.new(0, size * 0.32, 0, size * 0.32)
-        head.Position = UDim2.new(0, size * 0.34, 0, size * 0.12)
-        head.BackgroundTransparency = 1
-        head.Parent = f
-        corner(head, size * 0.16)
-        stroke(head, color, 1.6)
+        round(f, size * 0.34, size * 0.12, size * 0.32, size * 0.32, size * 0.16, color, 1.6)
         bar(f, size * 0.24, size * 0.72, size * 0.52, 2, color)
         return f
     end
 
-    -- Hit Cooldown: cronômetro + X
+    -- Hit Cooldown: relógio (círculo + 2 ponteiros)
     function Icons.cooldown(parent, size, color)
         local f = base(parent, size)
-        local c = Instance.new("Frame")
-        c.Size = UDim2.new(0, size * 0.62, 0, size * 0.62)
-        c.Position = UDim2.new(0, size * 0.19, 0, size * 0.19)
-        c.BackgroundTransparency = 1
-        c.Parent = f
-        corner(c, size * 0.31)
-        stroke(c, color, 1.5)
-        bar(f, size * 0.49, size * 0.29, 2, size * 0.21, color)
-        local h = bar(f, size * 0.49, size * 0.49, size * 0.16, 2, color)
-        local x1 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
-        x1.Rotation = 45
-        local x2 = bar(f, size * 0.72, size * 0.72, size * 0.22, 2, color)
-        x2.Rotation = -45
+        round(f, size * 0.19, size * 0.19, size * 0.62, size * 0.62, size * 0.31, color, 1.6)
+        vbar(f, size * 0.49, size * 0.28, 2, size * 0.22, color)
+        bar(f, size * 0.49, size * 0.49, size * 0.16, 2, color)
         return f
     end
 
-    -- Inf Jump: seta subindo + infinito
+    -- Inf Jump: seta pra cima + linha de chão
     function Icons.jump(parent, size, color)
         local f = base(parent, size)
-        bar(f, size * 0.49, size * 0.42, 2, size * 0.42, color)
+        vbar(f, size * 0.49, size * 0.42, 2, size * 0.42, color)
         local h1 = bar(f, size * 0.36, size * 0.42, size * 0.24, 2, color)
         h1.Rotation = -45
         local h2 = bar(f, size * 0.62, size * 0.42, size * 0.24, 2, color)
@@ -510,51 +473,63 @@ do
         return f
     end
 
-    -- Inf Stamina: coração de verdade (dois círculos + ponta inferior)
+    -- Inf Stamina: coração (2 círculos + ponta)
     function Icons.stamina(parent, size, color)
         local f = base(parent, size)
-        local c1 = Instance.new("Frame")
-        c1.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
-        c1.Position = UDim2.new(0, size * 0.10, 0, size * 0.18)
-        c1.BackgroundTransparency = 1
-        c1.Parent = f
-        corner(c1, size * 0.21)
-        stroke(c1, color, 1.6)
-        local c2 = c1:Clone()
-        c2.Position = UDim2.new(0, size * 0.48, 0, size * 0.18)
-        c2.Parent = f
-        -- ponta inferior (losango achatado)
+        round(f, size * 0.12, size * 0.18, size * 0.42, size * 0.42, size * 0.21, color, 1.6)
+        round(f, size * 0.46, size * 0.18, size * 0.42, size * 0.42, size * 0.21, color, 1.6)
+        -- ponta inferior (losango)
         local tip = Instance.new("Frame")
-        tip.Size = UDim2.new(0, size * 0.44, 0, size * 0.44)
-        tip.Position = UDim2.new(0, size * 0.28, 0, size * 0.42)
+        tip.Size = UDim2.new(0, size * 0.42, 0, size * 0.42)
+        tip.Position = UDim2.new(0, size * 0.29, 0, size * 0.44)
         tip.BackgroundTransparency = 1
         tip.Parent = f
-        corner(tip, size * 0.08)
-        stroke(tip, color, 1.6)
+        local uc = Instance.new("UICorner")
+        uc.CornerRadius = UDim.new(0, size * 0.06)
+        uc.Parent = tip
+        local s = Instance.new("UIStroke")
+        s.Color = color
+        s.Thickness = 1.6
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        s.Parent = tip
         tip.Rotation = 45
         return f
     end
 
-    -- Inf Inventory: mochila (corpo + alça superior)
+    -- Inf Inventory: mochila (corpo + alça + zíper)
     function Icons.inventory(parent, size, color)
         local f = base(parent, size)
-        local body = Instance.new("Frame")
-        body.Size = UDim2.new(0, size * 0.56, 0, size * 0.5)
-        body.Position = UDim2.new(0, size * 0.22, 0, size * 0.34)
-        body.BackgroundTransparency = 1
-        body.Parent = f
-        corner(body, size * 0.1)
-        stroke(body, color, 1.6)
+        round(f, size * 0.22, size * 0.34, size * 0.56, size * 0.5, size * 0.1, color, 1.6)
         -- alça
-        local strap = Instance.new("Frame")
-        strap.Size = UDim2.new(0, size * 0.28, 0, size * 0.18)
-        strap.Position = UDim2.new(0, size * 0.36, 0, size * 0.22)
-        strap.BackgroundTransparency = 1
-        strap.Parent = f
-        corner(strap, size * 0.09)
-        stroke(strap, color, 1.6)
+        round(f, size * 0.36, size * 0.22, size * 0.28, size * 0.18, size * 0.09, color, 1.6)
         -- zíper
         bar(f, size * 0.32, size * 0.56, size * 0.36, 1.6, color)
+        return f
+    end
+
+    -- Fly: asa estilizada (2 triângulos espelhados)
+    function Icons.fly(parent, size, color)
+        local f = base(parent, size)
+        -- asa esquerda
+        local w1 = bar(f, size * 0.2, size * 0.42, size * 0.34, 2, color)
+        w1.Rotation = -25
+        w1.AnchorPoint = Vector2.new(0.5, 0.5)
+        w1.Position = UDim2.new(0, size * 0.36, 0, size * 0.42)
+        local w1b = bar(f, size * 0.2, size * 0.54, size * 0.34, 2, color)
+        w1b.Rotation = 25
+        w1b.AnchorPoint = Vector2.new(0.5, 0.5)
+        w1b.Position = UDim2.new(0, size * 0.36, 0, size * 0.54)
+        -- asa direita
+        local w2 = bar(f, size * 0.5, size * 0.42, size * 0.34, 2, color)
+        w2.Rotation = 25
+        w2.AnchorPoint = Vector2.new(0.5, 0.5)
+        w2.Position = UDim2.new(0, size * 0.64, 0, size * 0.42)
+        local w2b = bar(f, size * 0.5, size * 0.54, size * 0.34, 2, color)
+        w2b.Rotation = -25
+        w2b.AnchorPoint = Vector2.new(0.5, 0.5)
+        w2b.Position = UDim2.new(0, size * 0.64, 0, size * 0.54)
+        -- corpo central
+        vbar(f, size * 0.49, size * 0.32, 2, size * 0.42, color)
         return f
     end
 end
@@ -2090,6 +2065,405 @@ do
         Icon = Icons.mine,
     })
 
+    -- ═══════════════ FLY (integração do script público) ═══════════════
+    -- Estado do fly (escopo do bloco)
+    local flyState = {
+        active = false,
+        speeds = 1,
+        maxspeed = 50,
+        bg = nil,
+        bv = nil,
+        heartbeatConn = nil,
+        panelVisible = false,
+        animConn = nil,
+        animDisabled = false,
+    }
+
+    -- controles de input do fly
+    local flyControls = {
+        ctrl = { f = 0, b = 0, l = 0, r = 0 },
+        lastctrl = { f = 0, b = 0, l = 0, r = 0 },
+        speed = 0,
+    }
+
+    -- painel flutuante do fly (criado sob demanda)
+    local flyPanel = nil
+    local flyPanelTitleLbl, flySpeedValueLbl, flyAltValueLbl
+    local flySpeedMinusBtn, flySpeedPlusBtn, flyAltDownBtn, flyAltUpBtn
+
+    local function updateFlySpeedLabel()
+        if flySpeedValueLbl then
+            flySpeedValueLbl.Text = tostring(flyState.speeds)
+        end
+    end
+
+    local function createFlyPanel()
+        if flyPanel then return end
+
+        local p = Instance.new("Frame")
+        p.Name = "FlyPanel"
+        p.Size = UDim2.new(0, 240, 0, 180)
+        p.AnchorPoint = Vector2.new(1, 1)
+        p.Position = UDim2.new(1, -16, 1, -16)
+        p.BackgroundColor3 = T.panel
+        p.BorderSizePixel = 0
+        p.ZIndex = 45
+        p.Visible = false
+        p.Parent = gui
+        corner(p, 16)
+        stroke(p, T.border, 1)
+        gradient(p, T.panelHi, T.panel, 90)
+        flyPanel = p
+
+        -- header (arrastável)
+        local header = Instance.new("Frame")
+        header.Name = "Header"
+        header.Size = UDim2.new(1, 0, 0, 36)
+        header.Position = UDim2.new(0, 0, 0, 0)
+        header.BackgroundTransparency = 1
+        header.Active = true
+        header.ZIndex = 46
+        header.Parent = p
+
+        local logo = Instance.new("Frame")
+        logo.Size = UDim2.new(0, 22, 0, 22)
+        logo.Position = UDim2.new(0, 12, 0.5, -11)
+        logo.BackgroundColor3 = T.accent
+        logo.BorderSizePixel = 0
+        logo.ZIndex = 47
+        logo.Parent = header
+        corner(logo, 7)
+        gradient3(logo, T.accentLt, T.accent, T.accentDk, 135)
+
+        local logoGlyph = Instance.new("TextLabel")
+        logoGlyph.Size = UDim2.new(1, 0, 1, 0)
+        logoGlyph.BackgroundTransparency = 1
+        logoGlyph.Text = "T"
+        logoGlyph.TextColor3 = T.bg
+        logoGlyph.Font = T.fontBold
+        logoGlyph.TextSize = 12
+        logoGlyph.ZIndex = 48
+        logoGlyph.Parent = logo
+
+        flyPanelTitleLbl = mkLabel(header, "FLY", 42, 0, 120, 36, 12, T.text, true)
+        flyPanelTitleLbl.ZIndex = 47
+
+        local closeB = Instance.new("TextButton")
+        closeB.Size = UDim2.new(0, 24, 0, 24)
+        closeB.AnchorPoint = Vector2.new(1, 0.5)
+        closeB.Position = UDim2.new(1, -10, 0.5, 0)
+        closeB.BackgroundTransparency = 1
+        closeB.Text = ""
+        closeB.AutoButtonColor = false
+        closeB.Active = true
+        closeB.ZIndex = 47
+        closeB.Parent = header
+        corner(closeB, 12)
+
+        local closeI = Icons.x(closeB, 10, T.sub)
+        closeI.AnchorPoint = Vector2.new(0.5, 0.5)
+        closeI.Position = UDim2.new(0.5, 0, 0.5, 0)
+        closeI.ZIndex = 48
+
+        closeB.MouseEnter:Connect(function()
+            for _, f in ipairs(closeI:GetChildren()) do
+                if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.err }) end
+            end
+        end)
+        closeB.MouseLeave:Connect(function()
+            for _, f in ipairs(closeI:GetChildren()) do
+                if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
+            end
+        end)
+        closeB.MouseButton1Click:Connect(function()
+            flyPanel.Visible = false
+            flyState.panelVisible = false
+        end)
+
+        -- linha separadora do header
+        local headerLine2 = Instance.new("Frame")
+        headerLine2.Size = UDim2.new(1, -24, 0, 1)
+        headerLine2.Position = UDim2.new(0, 12, 0, 36)
+        headerLine2.BackgroundColor3 = T.border
+        headerLine2.BorderSizePixel = 0
+        headerLine2.ZIndex = 46
+        headerLine2.Parent = p
+        gradient(headerLine2, T.panel, T.border, 90)
+
+        -- ── linha de velocidade ──
+        mkLabel(p, "Speed", 14, 46, 60, 16, 10, T.subDim, false).ZIndex = 46
+
+        flySpeedMinusBtn = Instance.new("TextButton")
+        flySpeedMinusBtn.Size = UDim2.new(0, 28, 0, 28)
+        flySpeedMinusBtn.Position = UDim2.new(0, 14, 0, 66)
+        flySpeedMinusBtn.BackgroundColor3 = T.input
+        flySpeedMinusBtn.Text = ""
+        flySpeedMinusBtn.AutoButtonColor = false
+        flySpeedMinusBtn.Active = true
+        flySpeedMinusBtn.ZIndex = 46
+        flySpeedMinusBtn.Parent = p
+        corner(flySpeedMinusBtn, 8)
+        stroke(flySpeedMinusBtn, T.border, 1)
+        mkLabel(flySpeedMinusBtn, "−", 0, 0, 28, 28, 16, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
+
+        flySpeedValueLbl = mkLabel(p, tostring(flyState.speeds), 46, 66, 80, 28, 13, T.text, true)
+        flySpeedValueLbl.TextXAlignment = Enum.TextXAlignment.Center
+        flySpeedValueLbl.ZIndex = 46
+
+        flySpeedPlusBtn = Instance.new("TextButton")
+        flySpeedPlusBtn.Size = UDim2.new(0, 28, 0, 28)
+        flySpeedPlusBtn.Position = UDim2.new(0, 130, 0, 66)
+        flySpeedPlusBtn.BackgroundColor3 = T.input
+        flySpeedPlusBtn.Text = ""
+        flySpeedPlusBtn.AutoButtonColor = false
+        flySpeedPlusBtn.Active = true
+        flySpeedPlusBtn.ZIndex = 46
+        flySpeedPlusBtn.Parent = p
+        corner(flySpeedPlusBtn, 8)
+        stroke(flySpeedPlusBtn, T.border, 1)
+        mkLabel(flySpeedPlusBtn, "+", 0, 0, 28, 28, 16, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
+
+        flySpeedMinusBtn.MouseButton1Click:Connect(function()
+            if flyState.speeds > 1 then
+                flyState.speeds = flyState.speeds - 1
+                updateFlySpeedLabel()
+            end
+        end)
+        flySpeedPlusBtn.MouseButton1Click:Connect(function()
+            if flyState.speeds < 20 then
+                flyState.speeds = flyState.speeds + 1
+                updateFlySpeedLabel()
+            end
+        end)
+
+        -- ── linha de altitude ──
+        mkLabel(p, "Altitude", 14, 100, 60, 16, 10, T.subDim, false).ZIndex = 46
+
+        flyAltDownBtn = Instance.new("TextButton")
+        flyAltDownBtn.Size = UDim2.new(0, 28, 0, 28)
+        flyAltDownBtn.Position = UDim2.new(0, 14, 0, 120)
+        flyAltDownBtn.BackgroundColor3 = T.input
+        flyAltDownBtn.Text = ""
+        flyAltDownBtn.AutoButtonColor = false
+        flyAltDownBtn.Active = true
+        flyAltDownBtn.ZIndex = 46
+        flyAltDownBtn.Parent = p
+        corner(flyAltDownBtn, 8)
+        stroke(flyAltDownBtn, T.border, 1)
+        mkLabel(flyAltDownBtn, "▼", 0, 0, 28, 28, 10, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
+
+        flyAltValueLbl = mkLabel(p, "hold", 46, 120, 80, 28, 10, T.subDim, false)
+        flyAltValueLbl.TextXAlignment = Enum.TextXAlignment.Center
+        flyAltValueLbl.ZIndex = 46
+
+        flyAltUpBtn = Instance.new("TextButton")
+        flyAltUpBtn.Size = UDim2.new(0, 28, 0, 28)
+        flyAltUpBtn.Position = UDim2.new(0, 130, 0, 120)
+        flyAltUpBtn.BackgroundColor3 = T.input
+        flyAltUpBtn.Text = ""
+        flyAltUpBtn.AutoButtonColor = false
+        flyAltUpBtn.Active = true
+        flyAltUpBtn.ZIndex = 46
+        flyAltUpBtn.Parent = p
+        corner(flyAltUpBtn, 8)
+        stroke(flyAltUpBtn, T.border, 1)
+        mkLabel(flyAltUpBtn, "▲", 0, 0, 28, 28, 10, T.text, true).TextXAlignment = Enum.TextXAlignment.Center
+
+        -- hold para subir/descer
+        local flyUpConn, flyDownConn
+        local function stopAlt()
+            if flyUpConn then flyUpConn:Disconnect() flyUpConn = nil end
+            if flyDownConn then flyDownConn:Disconnect() flyDownConn = nil end
+        end
+        local function startAlt(dir)
+            stopAlt()
+            task.spawn(function()
+                while flyPanel.Visible and flyState.active do
+                    local c = plr.Character
+                    if c and c:FindFirstChild("HumanoidRootPart") then
+                        c.HumanoidRootPart.CFrame = c.HumanoidRootPart.CFrame + Vector3.new(0, dir, 0)
+                    end
+                    task.wait(0.05)
+                end
+                stopAlt()
+            end)
+        end
+        flyAltUpBtn.MouseButton1Down:Connect(function() startAlt(1) end)
+        flyAltUpBtn.MouseButton1Up:Connect(stopAlt)
+        flyAltUpBtn.MouseLeave:Connect(stopAlt)
+        flyAltDownBtn.MouseButton1Down:Connect(function() startAlt(-1) end)
+        flyAltDownBtn.MouseButton1Up:Connect(stopAlt)
+        flyAltDownBtn.MouseLeave:Connect(stopAlt)
+
+        -- rodapé
+        local footer = mkLabel(p, "WASD to move", 14, 152, 212, 14, 9, T.subDim, false)
+        footer.TextXAlignment = Enum.TextXAlignment.Center
+        footer.ZIndex = 46
+
+        -- drag pelo header
+        header.InputBegan:Connect(function(input)
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+            S.dragging.fly = true
+            S.dragging.flyStart = input.Position
+            S.dragging.flyStartPos = p.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then S.dragging.fly = false end
+            end)
+        end)
+    end
+
+    -- ── função de cleanup ──
+    local function flyCleanup()
+        if flyState.bg then
+            pcall(function() flyState.bg:Destroy() end)
+            flyState.bg = nil
+        end
+        if flyState.bv then
+            pcall(function() flyState.bv:Destroy() end)
+            flyState.bv = nil
+        end
+        if flyState.heartbeatConn then
+            pcall(function() flyState.heartbeatConn:Disconnect() end)
+            flyState.heartbeatConn = nil
+        end
+        local c = plr.Character
+        if c then
+            local h = c:FindFirstChildWhichIsA("Humanoid")
+            if h then
+                h.PlatformStand = false
+            end
+            local anim = c:FindFirstChild("Animate")
+            if anim then
+                anim.Disabled = false
+            end
+        end
+        flyState.active = false
+    end
+
+    -- ── função de ligar o fly ──
+    local function flyEnable()
+        if flyState.active then return end
+        local c = plr.Character
+        if not c then return end
+        local h = c:FindFirstChildWhichIsA("Humanoid")
+        if not h then return end
+
+        local part = h.RigType == Enum.HumanoidRigType.R6
+            and c:FindFirstChild("Torso")
+            or c:FindFirstChild("UpperTorso")
+        if not part then return end
+
+        flyState.active = true
+        flyState.speeds = flyState.speeds or 1
+
+        local bg = Instance.new("BodyGyro")
+        bg.P = 9e4
+        bg.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+        bg.CFrame = part.CFrame
+        bg.Parent = part
+
+        local bv = Instance.new("BodyVelocity")
+        bv.Velocity = Vector3.new(0, 0.1, 0)
+        bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+        bv.Parent = part
+
+        flyState.bg = bg
+        flyState.bv = bv
+        h.PlatformStand = true
+
+        -- pausa animações (com proteção)
+        local anim = c:FindFirstChild("Animate")
+        if anim then
+            anim.Disabled = true
+            flyState.animDisabled = true
+        end
+
+        -- controles via WASD (usa Humanoid.MoveDirection, mais confiável que input manual)
+        local maxspeed = flyState.maxspeed
+        flyState.heartbeatConn = RunService.RenderStepped:Connect(function()
+            if not flyState.active then return end
+            local cc = plr.Character
+            if not cc then return end
+            local hh = cc:FindFirstChildWhichIsA("Humanoid")
+            if not hh then return end
+            local ppart = hh.RigType == Enum.HumanoidRigType.R6
+                and cc:FindFirstChild("Torso")
+                or cc:FindFirstChild("UpperTorso")
+            if not ppart then return end
+            if not flyState.bv or not flyState.bg then return end
+
+            local md = hh.MoveDirection
+            local cam = Workspace.CurrentCamera
+            if not cam then return end
+
+            local speedVal = maxspeed * flyState.speeds
+            if md.Magnitude > 0 then
+                local dir = cam.CFrame:VectorToWorldSpace(Vector3.new(md.X, 0, md.Z))
+                flyState.bv.Velocity = dir * speedVal + Vector3.new(0, 0.1, 0)
+            else
+                flyState.bv.Velocity = Vector3.new(0, 0.1, 0)
+            end
+            flyState.bg.CFrame = cam.CFrame
+        end)
+    end
+
+    -- ── toggle do Fly ──
+    local Fly = Tabs.Main:AddToggle("Fly", {
+        Title = "Fly",
+        Default = false,
+        Description = "free flight · WASD to move",
+        Icon = Icons.fly,
+    })
+
+    Fly:OnChanged(function()
+        if Options.Fly.Value then
+            flyEnable()
+            createFlyPanel()
+            flyPanel.Visible = true
+            flyState.panelVisible = true
+            -- atualiza referência do painel se ainda não existe (CharacterAdded)
+            if flyPanel then
+                flyPanel.Visible = true
+            end
+        else
+            flyCleanup()
+            if flyPanel then
+                flyPanel.Visible = false
+                flyState.panelVisible = false
+            end
+        end
+    end)
+
+    -- reaplica o fly após respawn se estiver ligado
+    plr.CharacterAdded:Connect(function()
+        task.wait(0.6)
+        if Options.Fly and Options.Fly.Value then
+            flyCleanup()
+            task.wait(0.1)
+            flyEnable()
+        end
+    end)
+
+    -- ── drag do painel do fly (InputChanged global) ──
+    UserInputService.InputChanged:Connect(function(input)
+        if not S.dragging.fly then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+            if not flyPanel then return end
+            local d = input.Position - S.dragging.flyStart
+            local vp = S.vpSize
+            if vp.X <= 0 then return end
+            local curX = S.dragging.flyStartPos.X.Offset
+            local curY = S.dragging.flyStartPos.Y.Offset
+            local nx = math.clamp(curX + d.X, -vp.X + 240, 0)
+            local ny = math.clamp(curY + d.Y, -vp.Y + 180, 0)
+            flyPanel.Position = UDim2.new(1, nx, 1, ny)
+        end
+    end)
+
+    -- ═══════════════ FIM FLY ═══════════════
+
     local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown", Icon = Icons.cooldown })
     local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely", Icon = Icons.jump })
 
@@ -2103,7 +2477,7 @@ do
                 if not infJumpDebounce then
                     infJumpDebounce = true
                     plr.Character:FindFirstChildWhichIsA("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
-                    wait()
+                    task.wait()
                     infJumpDebounce = false
                 end
             end)
