@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · BUTTON v1.0                        ║
+    ║   TOXIC · v1.0                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ╚══════════════════════════════════════════════╝
@@ -20,7 +20,6 @@ local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 -- ═══════════════ BRAND ═══════════════
 local VERSION = "v1.0"
 local BRAND   = "TOXIC"
-local SUB     = "BUTTON"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
 
@@ -74,13 +73,13 @@ local S = {
     vpSize = Vector2.new(1920, 1080),
     splashActive = true,
     booted = false,
-    activeTab = "MAIN",
+    activeTab = "Main",
     fps = 0, ping = nil,
     dragging = { fb = false, panel = false },
     tabWidgets = {},
-    tabData = {},
     options = {},
     activeFeatures = {},
+    tabOrder = { "Main", "Esp", "Misc" },
 }
 
 -- ═══════════════ UTIL ═══════════════
@@ -165,15 +164,20 @@ do
         return f
     end
 
+    local function bar(p, x, y, w, h, color)
+        local b = Instance.new("Frame")
+        b.Size = UDim2.new(0, w, 0, h)
+        b.Position = UDim2.new(0, x, 0, y)
+        b.BackgroundColor3 = color
+        b.BorderSizePixel = 0
+        b.Parent = p
+        return b
+    end
+
     function Icons.main(parent, size, color)
         local f = baseIcon(parent, size)
         for i = 0, 2 do
-            local bar = Instance.new("Frame")
-            bar.Size = UDim2.new(0, size * (0.4 + i * 0.2), 0, 1.5)
-            bar.Position = UDim2.new(0, size * 0.1, 0, size * (0.25 + i * 0.22))
-            bar.BackgroundColor3 = color
-            bar.BorderSizePixel = 0
-            bar.Parent = f
+            bar(f, size * 0.1, size * (0.22 + i * 0.24), size * (0.35 + i * 0.22), 1.6, color)
         end
         return f
     end
@@ -200,12 +204,7 @@ do
     function Icons.misc(parent, size, color)
         local f = baseIcon(parent, size)
         for i = 0, 2 do
-            local bar = Instance.new("Frame")
-            bar.Size = UDim2.new(0, size * 0.7, 0, 1.6)
-            bar.Position = UDim2.new(0, size * 0.15, 0, size * (0.25 + i * 0.22))
-            bar.BackgroundColor3 = color
-            bar.BorderSizePixel = 0
-            bar.Parent = f
+            bar(f, size * 0.15, size * (0.25 + i * 0.22), size * 0.7, 1.6, color)
             local dot = Instance.new("Frame")
             dot.Size = UDim2.new(0, size * 0.2, 0, size * 0.2)
             dot.Position = UDim2.new(0, size * (0.05 + i * 0.28), 0, size * (0.18 + i * 0.22))
@@ -250,6 +249,25 @@ do
         l2.Parent = f
         return f
     end
+
+    function Icons.feature(parent, size, color)
+        local f = baseIcon(parent, size)
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(0, size * 0.7, 0, size * 0.7)
+        c.Position = UDim2.new(0, size * 0.15, 0, size * 0.15)
+        c.BackgroundTransparency = 1
+        c.Parent = f
+        corner(c, size * 0.35)
+        stroke(c, color, 1.5)
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.new(0, size * 0.28, 0, size * 0.28)
+        dot.Position = UDim2.new(0, size * 0.36, 0, size * 0.36)
+        dot.BackgroundColor3 = color
+        dot.BorderSizePixel = 0
+        dot.Parent = f
+        corner(dot, size * 0.14)
+        return f
+    end
 end
 
 -- ═══════════════ INTERAÇÕES ═══════════════
@@ -266,15 +284,23 @@ local function pressScale(btn, shrink)
     end)
 end
 
-local function ripple(parent, x, y)
+-- Ripple agora recebe input.Position (global) e converte para local do parent
+local function rippleAtInput(parent, input)
+    local absPos = parent.AbsolutePosition
+    local absSize = parent.AbsoluteSize
+    local localX = (input.Position.X - absPos.X)
+    local localY = (input.Position.Y - absPos.Y)
+    localX = math.clamp(localX, 0, absSize.X)
+    localY = math.clamp(localY, 0, absSize.Y)
+
     local r = Instance.new("Frame")
     r.Size = UDim2.new(0, 0, 0, 0)
     r.AnchorPoint = Vector2.new(0.5, 0.5)
-    r.Position = UDim2.new(0, x, 0, y)
+    r.Position = UDim2.new(0, localX, 0, localY)
     r.BackgroundColor3 = T.accentLt
     r.BackgroundTransparency = 0.55
     r.BorderSizePixel = 0
-    r.ZIndex = 6
+    r.ZIndex = 10
     r.Parent = parent
     corner(r, 999)
     tween(r, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -297,7 +323,7 @@ local function guiParent()
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "ToxicButtonMenu"
+gui.Name = "ToxicMenu"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -311,25 +337,29 @@ local function updateViewport()
 end
 updateViewport()
 
--- ═══════════════ DIMENSÕES ═══════════════
-local PANEL_MIN_W = 320
-local PANEL_MAX_W = 480
-local PANEL_H_MAX = 360
-local HEADER_H = 64
-local TABS_H = 38
+-- ═══════════════ DIMENSÕES — MAIOR E EQUILIBRADO ═══════════════
+-- Painel maior: até 720×540 em desktop, mas clampado em mobile
+-- Proporção ~1.33:1 (paisagem/quadrado puxado pros lados)
+local PANEL_MIN_W = 340
+local PANEL_MAX_W = 720
+local PANEL_MAX_H = 540
+local HEADER_H = 66
+local TABS_H = 40
 local FOOTER_H = 34
 local PANEL_OPEN_OFFSET = 30
+local SIDE_MARGIN = 40
 
 local function calcPanelW()
     local vp = S.vpSize
     if vp.X <= 0 then return PANEL_MAX_W end
-    return math.clamp(vp.X - 32, PANEL_MIN_W, PANEL_MAX_W)
+    return math.clamp(vp.X - SIDE_MARGIN * 2, PANEL_MIN_W, PANEL_MAX_W)
 end
 
 local function calcPanelH()
     local vp = S.vpSize
-    if vp.Y <= 0 then return PANEL_H_MAX end
-    return math.min(PANEL_H_MAX, vp.Y * 0.62)
+    if vp.Y <= 0 then return PANEL_MAX_H end
+    local maxByH = vp.Y - 120
+    return math.min(PANEL_MAX_H, math.max(280, maxByH))
 end
 
 -- ═══════════════ TOAST ═══════════════
@@ -461,22 +491,22 @@ task.spawn(function()
 end)
 
 local splashBrand = Instance.new("TextLabel")
-splashBrand.Size = UDim2.new(1, 0, 0, 26)
-splashBrand.Position = UDim2.new(0, 0, 0.60, 0)
+splashBrand.Size = UDim2.new(1, 0, 0, 28)
+splashBrand.Position = UDim2.new(0, 0, 0.58, 0)
 splashBrand.BackgroundTransparency = 1
 splashBrand.Text = BRAND
 splashBrand.TextColor3 = T.text
 splashBrand.Font = T.fontBold
-splashBrand.TextSize = 22
+splashBrand.TextSize = 24
 splashBrand.TextTransparency = 1
 splashBrand.ZIndex = 102
 splashBrand.Parent = splash
 
 local splashSub = Instance.new("TextLabel")
 splashSub.Size = UDim2.new(1, 0, 0, 14)
-splashSub.Position = UDim2.new(0, 0, 0.60, 30)
+splashSub.Position = UDim2.new(0, 0, 0.58, 32)
 splashSub.BackgroundTransparency = 1
-splashSub.Text = SUB .. "  ·  " .. GAME
+splashSub.Text = "dedicated for " .. GAME
 splashSub.TextColor3 = T.accentLt
 splashSub.Font = T.font
 splashSub.TextSize = 10
@@ -532,7 +562,7 @@ splashVer.Size = UDim2.new(0, 80, 0, 12)
 splashVer.AnchorPoint = Vector2.new(1, 1)
 splashVer.Position = UDim2.new(1, -14, 1, -12)
 splashVer.BackgroundTransparency = 1
-splashVer.Text = SUB .. " " .. VERSION
+splashVer.Text = VERSION
 splashVer.TextColor3 = T.subDim
 splashVer.Font = T.font
 splashVer.TextSize = 9
@@ -552,7 +582,7 @@ end)
 
 local statusMessages = {
     [0]    = "starting…",
-    [0.35] = "loading button modules…",
+    [0.35] = "loading " .. GAME .. " modules…",
     [0.7]  = "syncing…",
     [0.95] = "ready",
 }
@@ -573,7 +603,6 @@ local function setStatus(pct)
     end
 end
 
--- progresso (CORRIGIDO: atualiza progressT)
 local progressT = 0
 task.spawn(function()
     local dur = 1.9
@@ -592,8 +621,8 @@ end)
 
 -- ═══════════════ FLOAT BUTTON ═══════════════
 local floatBtn = Instance.new("TextButton")
-floatBtn.Size = UDim2.new(0, 46, 0, 46)
-floatBtn.Position = UDim2.new(0, 16, 0.5, -23)
+floatBtn.Size = UDim2.new(0, 48, 0, 48)
+floatBtn.Position = UDim2.new(0, 16, 0.5, -24)
 floatBtn.BackgroundColor3 = T.accent
 floatBtn.Text = ""
 floatBtn.AutoButtonColor = false
@@ -601,7 +630,7 @@ floatBtn.Active = true
 floatBtn.ZIndex = 30
 floatBtn.Visible = false
 floatBtn.Parent = gui
-corner(floatBtn, 23)
+corner(floatBtn, 24)
 local floatStroke = stroke(floatBtn, T.accentDk, 1)
 gradient3(floatBtn, T.accentLt, T.accent, T.accentDk, 135)
 
@@ -611,12 +640,12 @@ floatGlyph.BackgroundTransparency = 1
 floatGlyph.Text = "T"
 floatGlyph.TextColor3 = T.bg
 floatGlyph.Font = T.fontBold
-floatGlyph.TextSize = 21
+floatGlyph.TextSize = 22
 floatGlyph.ZIndex = 31
 floatGlyph.Parent = floatBtn
 
 local floatDot = mkDot(gui, 10, T.accent)
-floatDot.Position = UDim2.new(0, 52, 0.5, 15)
+floatDot.Position = UDim2.new(0, 54, 0.5, 16)
 floatDot.ZIndex = 32
 stroke(floatDot, T.panel, 2)
 
@@ -631,9 +660,9 @@ task.spawn(function()
 end)
 
 local function pulseFloatBtn()
-    tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 52, 0, 52) })
+    tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 54, 0, 54) })
     task.delay(0.16, function()
-        tween(floatBtn, TWEEN_FAST, { Size = UDim2.new(0, 46, 0, 46) })
+        tween(floatBtn, TWEEN_FAST, { Size = UDim2.new(0, 48, 0, 48) })
     end)
 end
 
@@ -657,10 +686,10 @@ UserInputService.InputChanged:Connect(function(input)
         if vp.X <= 0 then return end
         local baseX = S.dragging.fbStartPos.X.Scale * vp.X + S.dragging.fbStartPos.X.Offset
         local baseY = S.dragging.fbStartPos.Y.Scale * vp.Y + S.dragging.fbStartPos.Y.Offset
-        local nx = math.clamp(baseX + d.X, 0, vp.X - 46)
-        local ny = math.clamp(baseY + d.Y, 0, vp.Y - 46)
+        local nx = math.clamp(baseX + d.X, 0, vp.X - 48)
+        local ny = math.clamp(baseY + d.Y, 0, vp.Y - 48)
         floatBtn.Position = UDim2.new(0, nx, 0, ny)
-        floatDot.Position = UDim2.new(0, nx + 36, 0, ny + 38)
+        floatDot.Position = UDim2.new(0, nx + 38, 0, ny + 40)
     end
 end)
 
@@ -699,7 +728,7 @@ panel.Active = true
 panel.Visible = false
 panel.ZIndex = 2
 panel.Parent = gui
-corner(panel, 16)
+corner(panel, 18)
 stroke(panel, T.border, 1)
 gradient(panel, T.panelHi, T.panel, 90)
 
@@ -743,13 +772,13 @@ end)
 
 -- header
 local headerLogo = Instance.new("Frame")
-headerLogo.Size = UDim2.new(0, 34, 0, 34)
-headerLogo.Position = UDim2.new(0, 18, 0.5, -17)
+headerLogo.Size = UDim2.new(0, 38, 0, 38)
+headerLogo.Position = UDim2.new(0, 20, 0.5, -19)
 headerLogo.BackgroundColor3 = T.accent
 headerLogo.BorderSizePixel = 0
 headerLogo.ZIndex = 12
 headerLogo.Parent = dragBar
-corner(headerLogo, 10)
+corner(headerLogo, 11)
 gradient3(headerLogo, T.accentLt, T.accent, T.accentDk, 135)
 local headerLogoStroke = stroke(headerLogo, T.accentDk, 1, 0.4)
 
@@ -759,29 +788,30 @@ headerLogoGlyph.BackgroundTransparency = 1
 headerLogoGlyph.Text = "T"
 headerLogoGlyph.TextColor3 = T.bg
 headerLogoGlyph.Font = T.fontBold
-headerLogoGlyph.TextSize = 17
+headerLogoGlyph.TextSize = 19
 headerLogoGlyph.ZIndex = 13
 headerLogoGlyph.Parent = headerLogo
 
-local brandLabel = mkLabel(panel, BRAND, 62, 12, 140, 22, 18, T.text, true)
+local brandLabel = mkLabel(panel, BRAND, 68, 12, 200, 24, 20, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, SUB .. "  ·  by " .. HANDLE .. "  ·  " .. VERSION, 62, 36, 260, 14, 9, T.subDim, false)
+local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 68, 40, 260, 14, 10, T.subDim, false)
 subLabel.ZIndex = 12
 
--- badge "game" no canto do header (info específica do jogo)
+-- game badge (canto direito do header, mesma linha do subLabel)
 local gameBadge = Instance.new("Frame")
-gameBadge.Size = UDim2.new(0, 90, 0, 18)
-gameBadge.Position = UDim2.new(1, -110, 0, 46)
+gameBadge.Size = UDim2.new(0, 108, 0, 22)
+gameBadge.AnchorPoint = Vector2.new(1, 0)
+gameBadge.Position = UDim2.new(1, -58, 0, 36)
 gameBadge.BackgroundColor3 = T.input
 gameBadge.BorderSizePixel = 0
 gameBadge.ZIndex = 12
 gameBadge.Parent = panel
-corner(gameBadge, 9)
+corner(gameBadge, 11)
 stroke(gameBadge, T.border, 1)
-local gameBadgeDot = mkDot(gameBadge, 5, T.accent)
-gameBadgeDot.Position = UDim2.new(0, 8, 0.5, -2.5)
+local gameBadgeDot = mkDot(gameBadge, 6, T.accent)
+gameBadgeDot.Position = UDim2.new(0, 10, 0.5, -3)
 gameBadgeDot.ZIndex = 13
-local gameBadgeLbl = mkLabel(gameBadge, GAME, 18, 0, 68, 18, 8, T.subDim, false)
+local gameBadgeLbl = mkLabel(gameBadge, GAME, 22, 0, 80, 22, 9, T.subDim, false)
 gameBadgeLbl.ZIndex = 13
 gameBadgeLbl.Font = T.fontBold
 
@@ -805,18 +835,18 @@ task.spawn(function()
 end)
 
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 28, 0, 28)
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
 closeBtn.AnchorPoint = Vector2.new(1, 0)
-closeBtn.Position = UDim2.new(1, -16, 0, 18)
+closeBtn.Position = UDim2.new(1, -18, 0, 20)
 closeBtn.BackgroundTransparency = 1
 closeBtn.Text = ""
 closeBtn.AutoButtonColor = false
 closeBtn.Active = true
 closeBtn.ZIndex = 20
 closeBtn.Parent = panel
-corner(closeBtn, 14)
+corner(closeBtn, 15)
 
-local closeIcon = Icons.x(closeBtn, 12, T.sub)
+local closeIcon = Icons.x(closeBtn, 13, T.sub)
 closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 closeIcon.ZIndex = 21
@@ -835,15 +865,24 @@ closeBtn.MouseLeave:Connect(function()
 end)
 pressScale(closeBtn, 4)
 
--- ═══════════════ TABS (horizontal) ═══════════════
+-- ═══════════════ TABS (underline style) ═══════════════
 local tabsBar = Instance.new("Frame")
 tabsBar.Size = UDim2.new(1, 0, 0, TABS_H)
-tabsBar.Position = UDim2.new(0, 0, 0, HEADER_H)
+tabsBar.Position = UDim2.new(0, 0, 0, HEADER_H + 4)
 tabsBar.BackgroundColor3 = T.panel
-tabsBar.BackgroundTransparency = 0.35
+tabsBar.BackgroundTransparency = 1
 tabsBar.BorderSizePixel = 0
 tabsBar.ZIndex = 4
 tabsBar.Parent = panel
+
+local tabsLine = Instance.new("Frame")
+tabsLine.Size = UDim2.new(1, -40, 0, 1)
+tabsLine.Position = UDim2.new(0, 20, 1, -1)
+tabsLine.BackgroundColor3 = T.border
+tabsLine.BorderSizePixel = 0
+tabsLine.ZIndex = 5
+tabsLine.Parent = tabsBar
+gradient(tabsLine, T.panel, T.border, 90)
 
 local tabsList = Instance.new("Frame")
 tabsList.Size = UDim2.new(1, 0, 1, 0)
@@ -854,17 +893,17 @@ tabsList.Parent = tabsBar
 local tabsLayout = Instance.new("UIListLayout")
 tabsLayout.FillDirection = Enum.FillDirection.Horizontal
 tabsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-tabsLayout.Padding = UDim.new(0, 8)
+tabsLayout.Padding = UDim.new(0, 4)
 tabsLayout.Parent = tabsList
 
 local tabsPad = Instance.new("UIPadding")
-tabsPad.PaddingLeft = UDim.new(0, 18)
+tabsPad.PaddingLeft = UDim.new(0, 20)
 tabsPad.Parent = tabsList
 
 -- content holder
 local contentHolder = Instance.new("ScrollingFrame")
-contentHolder.Size = UDim2.new(1, 0, 1, -HEADER_H - TABS_H - FOOTER_H - 4)
-contentHolder.Position = UDim2.new(0, 0, 0, HEADER_H + TABS_H + 2)
+contentHolder.Size = UDim2.new(1, 0, 1, -HEADER_H - TABS_H - FOOTER_H - 10)
+contentHolder.Position = UDim2.new(0, 0, 0, HEADER_H + TABS_H + 8)
 contentHolder.BackgroundTransparency = 1
 contentHolder.BorderSizePixel = 0
 contentHolder.ScrollBarThickness = 2
@@ -878,30 +917,41 @@ contentHolder.Parent = panel
 
 -- footer
 local footerLine = Instance.new("Frame")
-footerLine.Size = UDim2.new(1, -32, 0, 1)
-footerLine.Position = UDim2.new(0, 16, 1, -32)
+footerLine.Size = UDim2.new(1, -40, 0, 1)
+footerLine.Position = UDim2.new(0, 20, 1, -32)
 footerLine.BackgroundColor3 = T.border
 footerLine.BorderSizePixel = 0
 footerLine.Parent = panel
 gradient(footerLine, T.borderHi, T.border, 0)
 
 local metricsDot = mkDot(panel, 6, T.ok)
-metricsDot.Position = UDim2.new(0, 18, 1, -21)
+metricsDot.Position = UDim2.new(0, 22, 1, -21)
 metricsDot.ZIndex = 5
 local metricsDotHalo = stroke(metricsDot, T.accentLt, 2, 0.7)
 
-local metricsLabel = mkLabel(panel, "0 fps  ·  -- ms", 30, 0, 220, 16, 9, T.subDim, false)
-metricsLabel.Position = UDim2.new(0, 30, 1, -26)
+local metricsLabel = mkLabel(panel, "0 fps  ·  -- ms", 34, 0, 240, 16, 10, T.subDim, false)
+metricsLabel.Position = UDim2.new(0, 34, 1, -26)
 metricsLabel.ZIndex = 5
 
-local statusLabel = mkLabel(panel, "all off", 0, 0, 140, 16, 8, T.subDim, false)
-statusLabel.Position = UDim2.new(1, -156, 1, -26)
+-- contador de ativos (centro do footer)
+local activeCount = mkLabel(panel, "0 / 0 active", 0, 0, 120, 16, 10, T.subDim, false)
+activeCount.AnchorPoint = Vector2.new(0.5, 1)
+activeCount.Position = UDim2.new(0.5, 0, 1, -26)
+activeCount.Size = UDim2.new(0, 140, 0, 16)
+activeCount.TextXAlignment = Enum.TextXAlignment.Center
+activeCount.ZIndex = 5
+
+local statusLabel = mkLabel(panel, "no feature active", 0, 0, 200, 16, 9, T.subDim, false)
+statusLabel.AnchorPoint = Vector2.new(1, 1)
+statusLabel.Position = UDim2.new(1, -22, 1, -26)
+statusLabel.Size = UDim2.new(0, 200, 0, 16)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Right
 statusLabel.ZIndex = 5
 
 -- ═══════════════ OPTIONS + ACTIVE TRACKER ═══════════════
 local Options = S.options
 local activeFeatures = S.activeFeatures
+local totalToggles = 0
 
 local function updateStatusLabel()
     local active = {}
@@ -909,43 +959,39 @@ local function updateStatusLabel()
         table.insert(active, name:lower())
     end
     table.sort(active)
+
+    activeCount.Text = string.format("%d / %d active", #active, totalToggles)
     if #active == 0 then
-        statusLabel.Text = "all off"
+        activeCount.TextColor3 = T.subDim
+        statusLabel.Text = "no feature active"
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.subDim })
     else
-        local txt = "active: " .. table.concat(active, ", ")
-        if #txt > 28 then txt = "active: " .. #active .. " toggles" end
+        activeCount.TextColor3 = T.accentLt
+        local txt = table.concat(active, ", ")
+        if #txt > 28 then txt = table.concat(active, ", "):sub(1, 28) .. "…" end
         statusLabel.Text = txt
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.accentLt })
     end
 end
 
 -- ═══════════════ COMPONENTES ═══════════════
-local function cSection(parent, y, txt, iconFn)
-    local padX = 18
-    local offsetX = 0
-    if iconFn then
-        local icon = iconFn(parent, 10, T.accentLt)
-        icon.Position = UDim2.new(0, padX, 0, y + 2)
-        icon.ZIndex = 5
-        offsetX = 16
-    end
-    local lbl = mkLabel(parent, txt, padX + offsetX, y, 200, 14, 9, T.accentLt, true)
-    lbl.ZIndex = 5
-    return y + 22
-end
+-- Cards em 2 colunas. Toggle e button usam altura consistente.
+local CARD_H = 84
+local CARD_GAP = 12
+local GRID_PAD = 20
 
-local function cToggle(parent, y, label, hint, initial, onChange)
+local function cToggle(parent, x, y, w, label, hint, initial, onChange)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -36, 0, 48)
-    row.Position = UDim2.new(0, 18, 0, y)
+    row.Size = UDim2.new(0, w, 0, CARD_H)
+    row.Position = UDim2.new(0, x, 0, y)
     row.BackgroundColor3 = T.elem
     row.BorderSizePixel = 0
     row.ZIndex = 4
     row.Parent = parent
-    corner(row, 10)
+    corner(row, 12)
     local rowStroke = stroke(row, T.border, 1)
 
+    -- accent bar vertical (3px) à esquerda quando ON
     local accentBar = Instance.new("Frame")
     accentBar.Size = UDim2.new(0, 3, 1, 0)
     accentBar.Position = UDim2.new(0, 0, 0, 0)
@@ -956,33 +1002,51 @@ local function cToggle(parent, y, label, hint, initial, onChange)
     gradient(accentBar, T.accentLt, T.accent, 90)
     accentBar.BackgroundTransparency = initial and 0 or 1
 
-    mkLabel(row, label, 14, 6, 260, 16, 12, T.text, true).ZIndex = 6
+    -- ícone quadrado à esquerda (igual feature icon)
+    local iconBg = Instance.new("Frame")
+    iconBg.Size = UDim2.new(0, 34, 0, 34)
+    iconBg.Position = UDim2.new(0, 16, 0.5, -17)
+    iconBg.BackgroundColor3 = T.input
+    iconBg.BorderSizePixel = 0
+    iconBg.ZIndex = 5
+    iconBg.Parent = row
+    corner(iconBg, 8)
+    stroke(iconBg, T.border, 1)
+
+    local icon = Icons.feature(iconBg, 18, T.accentLt)
+    icon.Position = UDim2.new(0.5, -9, 0.5, -9)
+    icon.ZIndex = 6
+
+    mkLabel(row, label, 60, 12, w - 110, 18, 13, T.text, true).ZIndex = 6
     if hint and hint ~= "" then
-        mkLabel(row, hint, 14, 24, 260, 12, 8, T.subDim, false).ZIndex = 6
+        mkLabel(row, hint, 60, 34, w - 110, 14, 9, T.subDim, false).ZIndex = 6
     end
+    -- "on/off" indicator mini embaixo
+    local stateLbl = mkLabel(row, initial and "enabled" or "disabled", 60, 54, w - 110, 12, 8, initial and T.accentLt or T.subDim, false)
+    stateLbl.ZIndex = 6
 
     local track = Instance.new("TextButton")
-    track.Size = UDim2.new(0, 42, 0, 22)
+    track.Size = UDim2.new(0, 44, 0, 24)
     track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Position = UDim2.new(1, -12, 0.5, 0)
+    track.Position = UDim2.new(1, -14, 0.5, 0)
     track.BackgroundColor3 = initial and T.accent or T.input
     track.Text = ""
     track.AutoButtonColor = false
     track.Active = true
     track.ZIndex = 6
     track.Parent = row
-    corner(track, 11)
+    corner(track, 12)
     local trackStroke = stroke(track, initial and T.accentDk or T.border, 1)
     if initial then gradient(track, T.accent, T.accentDk, 0) end
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 16, 0, 16)
+    knob.Size = UDim2.new(0, 18, 0, 18)
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
-    knob.Position = initial and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
+    knob.Position = initial and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
     knob.BackgroundColor3 = T.text
     knob.ZIndex = 7
     knob.Parent = track
-    corner(knob, 8)
+    corner(knob, 9)
     local knobGlow = stroke(knob, T.accentLt, 2, initial and 0.3 or 1)
 
     local state = initial
@@ -997,33 +1061,56 @@ local function cToggle(parent, y, label, hint, initial, onChange)
             end
             tween(trackStroke, TWEEN_FAST, { Color = T.accentDk })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 0 })
+            tween(stateLbl, TWEEN_FAST, { TextColor3 = T.accentLt })
+            stateLbl.Text = "enabled"
         else
             tween(track, TWEEN_FAST, { BackgroundColor3 = T.input })
             local g = track:FindFirstChildOfClass("UIGradient")
             if g then g:Destroy() end
             tween(trackStroke, TWEEN_FAST, { Color = T.border })
             tween(accentBar, TWEEN_FAST, { BackgroundTransparency = 1 })
+            tween(stateLbl, TWEEN_FAST, { TextColor3 = T.subDim })
+            stateLbl.Text = "disabled"
         end
-        local targetPos = state and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
+        local targetPos = state and UDim2.new(1, -14, 0.5, 0) or UDim2.new(0, 14, 0.5, 0)
         tween(knob, TWEEN_ELAST, { Position = targetPos })
         tween(knobGlow, TWEEN_FAST, { Transparency = state and 0.3 or 1 })
         if fireCallback and onChange then safe(onChange) end
     end
 
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            -- RIPPLE no ponto exato do input
+            rippleAtInput(row, input)
+        end
+    end)
+
     track.MouseButton1Click:Connect(function()
-        local px, py = track.AbsolutePosition.X - track.Parent.AbsolutePosition.X + 21,
-                        track.AbsolutePosition.Y - track.Parent.AbsolutePosition.Y + 11
-        ripple(row, px, py)
         setState(not state, true)
+    end)
+
+    -- também permite clicar no card inteiro
+    row.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if track:IsAncestorOf(input.Target or track) then return end
+    end)
+
+    row.MouseEnter:Connect(function()
+        tween(rowStroke, TWEEN_FAST, { Color = T.borderHi })
+    end)
+    row.MouseLeave:Connect(function()
+        tween(rowStroke, TWEEN_FAST, { Color = T.border })
     end)
 
     return row, setState
 end
 
-local function cButton(parent, y, label, hint, onApply)
+local function cButton(parent, x, y, w, label, hint, onApply)
     local row = Instance.new("TextButton")
-    row.Size = UDim2.new(1, -36, 0, 46)
-    row.Position = UDim2.new(0, 18, 0, y)
+    row.Size = UDim2.new(0, w, 0, CARD_H)
+    row.Position = UDim2.new(0, x, 0, y)
     row.BackgroundColor3 = T.elem
     row.BorderSizePixel = 0
     row.AutoButtonColor = false
@@ -1031,7 +1118,7 @@ local function cButton(parent, y, label, hint, onApply)
     row.Text = ""
     row.ZIndex = 4
     row.Parent = parent
-    corner(row, 10)
+    corner(row, 12)
     local rowStroke = stroke(row, T.border, 1)
 
     local accentBar = Instance.new("Frame")
@@ -1043,20 +1130,33 @@ local function cButton(parent, y, label, hint, onApply)
     accentBar.Parent = row
     gradient(accentBar, T.accentLt, T.accent, 90)
 
-    mkLabel(row, label, 14, 8, 260, 16, 12, T.text, true).ZIndex = 6
-    if hint and hint ~= "" then
-        mkLabel(row, hint, 14, 26, 260, 12, 8, T.subDim, false).ZIndex = 6
-    end
+    -- ícone quadrado à esquerda
+    local iconBg = Instance.new("Frame")
+    iconBg.Size = UDim2.new(0, 34, 0, 34)
+    iconBg.Position = UDim2.new(0, 16, 0.5, -17)
+    iconBg.BackgroundColor3 = T.input
+    iconBg.BorderSizePixel = 0
+    iconBg.ZIndex = 5
+    iconBg.Parent = row
+    corner(iconBg, 8)
+    stroke(iconBg, T.border, 1)
 
+    -- chevron dentro do icon bg
     local chev = Instance.new("Frame")
-    chev.Size = UDim2.new(0, 8, 0, 8)
+    chev.Size = UDim2.new(0, 10, 0, 10)
     chev.AnchorPoint = Vector2.new(0.5, 0.5)
-    chev.Position = UDim2.new(1, -18, 0.5, 0)
+    chev.Position = UDim2.new(0.5, 0, 0.5, 0)
     chev.BackgroundColor3 = T.accentLt
     chev.BorderSizePixel = 0
     chev.Rotation = 45
     chev.ZIndex = 6
-    chev.Parent = row
+    chev.Parent = iconBg
+
+    mkLabel(row, label, 60, 12, w - 80, 18, 13, T.text, true).ZIndex = 6
+    if hint and hint ~= "" then
+        mkLabel(row, hint, 60, 34, w - 80, 14, 9, T.subDim, false).ZIndex = 6
+    end
+    mkLabel(row, "click to trigger", 60, 54, w - 80, 12, 8, T.subDim, false).ZIndex = 6
 
     row.MouseEnter:Connect(function()
         tween(row, TWEEN_FAST, { BackgroundColor3 = T.elemHi })
@@ -1066,10 +1166,16 @@ local function cButton(parent, y, label, hint, onApply)
         tween(row, TWEEN_FAST, { BackgroundColor3 = T.elem })
         tween(rowStroke, TWEEN_FAST, { Color = T.border })
     end)
+
+    row.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            rippleAtInput(row, input)
+        end
+    end)
     pressScale(row, 3)
 
     row.MouseButton1Click:Connect(function()
-        ripple(row, row.AbsoluteSize.X / 2, row.AbsoluteSize.Y / 2)
         safe(onApply)
     end)
 
@@ -1082,7 +1188,6 @@ local tabsData = {
     Esp  = { widgets = {}, title = "ESP",  icon = Icons.esp  },
     Misc = { widgets = {}, title = "MISC", icon = Icons.misc },
 }
-local tabOrder = { "Main", "Esp", "Misc" }
 
 local function makeTabProxy(tabName)
     local proxy = {}
@@ -1096,6 +1201,7 @@ local function makeTabProxy(tabName)
         else
             Options[id].Value = default
         end
+        totalToggles = totalToggles + 1
 
         table.insert(tabsData[tabName].widgets, {
             kind = "toggle",
@@ -1152,18 +1258,40 @@ local function renderTab(tabName)
 
     local data = tabsData[tabName]
     local widgets = data.widgets
-    local y = 8
 
+    -- tabs underline
     for name, tabWidget in pairs(S.tabWidgets) do
         local isActive = (name == tabName)
-        tween(tabWidget.bg, TWEEN_FAST, { BackgroundColor3 = isActive and T.accent or T.elem })
-        tween(tabWidget.lbl, TWEEN_FAST, { TextColor3 = isActive and T.bg or T.sub })
+        tween(tabWidget.lbl, TWEEN_FAST, { TextColor3 = isActive and T.text or T.sub })
+        tween(tabWidget.underline, TWEEN_FAST, {
+            Size = isActive and UDim2.new(1, -24, 0, 2) or UDim2.new(0, 0, 0, 2),
+            BackgroundTransparency = isActive and 0 or 1,
+        })
+        if tabWidget.icon then
+            for _, f in ipairs(tabWidget.icon:GetChildren()) do
+                if f:IsA("Frame") then
+                    if f:IsA("Frame") and not f:FindFirstChildOfClass("UIStroke") then
+                        tween(f, TWEEN_FAST, { BackgroundColor3 = isActive and T.accentLt or T.sub })
+                    end
+                end
+            end
+        end
     end
 
+    -- layout 2 colunas
+    local pw = panel.Size.X.Offset
+    local cols = (pw >= 560) and 2 or 1
+    local innerW = pw - GRID_PAD * 2
+    local cardW = (cols == 2) and ((innerW - CARD_GAP) / 2) or innerW
+
+    local curY = 8
+    local colIdx = 0
+
     for _, w in ipairs(widgets) do
+        local x = GRID_PAD + colIdx * (cardW + CARD_GAP)
         if w.kind == "toggle" then
             local currentValue = Options[w.id] and Options[w.id].Value or w.default
-            local row, setter = cToggle(contentHolder, y, w.title, w.hint, currentValue, function()
+            cToggle(contentHolder, x, curY, cardW, w.title, w.hint, currentValue, function()
                 Options[w.id].Value = not Options[w.id].Value
                 for _, cb in ipairs(w.callbacks) do
                     safe(cb)
@@ -1175,57 +1303,70 @@ local function renderTab(tabName)
                 end
                 updateStatusLabel()
             end)
-            y = y + 56
         elseif w.kind == "button" then
-            cButton(contentHolder, y, w.title, w.hint, w.callback)
-            y = y + 54
+            cButton(contentHolder, x, curY, cardW, w.title, w.hint, w.callback)
+        end
+        colIdx = colIdx + 1
+        if colIdx >= cols then
+            colIdx = 0
+            curY = curY + CARD_H + CARD_GAP
         end
     end
 end
 
 -- ═══════════════ TABS BAR ═══════════════
-for _, tabName in ipairs(tabOrder) do
+for _, tabName in ipairs(S.tabOrder) do
     local data = tabsData[tabName]
     local tabBtn = Instance.new("TextButton")
-    tabBtn.Size = UDim2.new(0, 88, 0, 26)
-    tabBtn.BackgroundColor3 = T.elem
+    tabBtn.Size = UDim2.new(0, 100, 0, 32)
+    tabBtn.BackgroundTransparency = 1
     tabBtn.BorderSizePixel = 0
     tabBtn.Text = ""
     tabBtn.AutoButtonColor = false
     tabBtn.Active = true
     tabBtn.ZIndex = 6
     tabBtn.Parent = tabsList
-    corner(tabBtn, 13)
-    stroke(tabBtn, T.border, 1)
 
-    local tabIcon = data.icon(tabBtn, 10, T.sub)
-    tabIcon.Position = UDim2.new(0, 12, 0.5, -5)
+    local tabIcon = data.icon(tabBtn, 12, T.sub)
+    tabIcon.Position = UDim2.new(0, 12, 0.5, -6)
     tabIcon.ZIndex = 7
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -26, 1, 0)
-    lbl.Position = UDim2.new(0, 26, 0, 0)
+    lbl.Size = UDim2.new(1, -32, 1, 0)
+    lbl.Position = UDim2.new(0, 32, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = data.title
     lbl.TextColor3 = T.sub
     lbl.Font = T.fontBold
-    lbl.TextSize = 9
+    lbl.TextSize = 10
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.ZIndex = 7
     lbl.Parent = tabBtn
+
+    local underline = Instance.new("Frame")
+    underline.Size = UDim2.new(0, 0, 0, 2)
+    underline.Position = UDim2.new(0, 12, 1, -3)
+    underline.BackgroundColor3 = T.accent
+    underline.BorderSizePixel = 0
+    underline.ZIndex = 8
+    underline.Parent = tabBtn
+    corner(underline, 1)
 
     tabBtn.MouseButton1Click:Connect(function()
         S.activeTab = tabName
         renderTab(tabName)
     end)
 
-    S.tabWidgets[tabName] = { bg = tabBtn, lbl = lbl, frame = tabBtn }
+    S.tabWidgets[tabName] = {
+        bg = tabBtn, lbl = lbl, underline = underline, frame = tabBtn,
+        icon = tabIcon,
+    }
 end
 
 -- ═══════════════ ABRIR / FECHAR ═══════════════
 local function setFloatOpen()
     floatGlyph.Text = "×"
-    floatGlyph.TextSize = 22
+    floatGlyph.TextSize = 24
     local g = floatBtn:FindFirstChildOfClass("UIGradient")
     if g then g:Destroy() end
     floatBtn.BackgroundColor3 = T.elem
@@ -1236,7 +1377,7 @@ end
 
 local function setFloatClosed()
     floatGlyph.Text = "T"
-    floatGlyph.TextSize = 20
+    floatGlyph.TextSize = 22
     if not floatBtn:FindFirstChildOfClass("UIGradient") then
         gradient3(floatBtn, T.accentLt, T.accent, T.accentDk, 135)
     end
@@ -1336,12 +1477,13 @@ task.spawn(function()
             if not S.splashActive then
                 local w, h = calcPanelW(), calcPanelH()
                 panel.Size = UDim2.new(0, w, 0, h)
+                renderTab(S.activeTab)
             end
         end)
     end
 end)
 
--- ═══════════════ BOOT SEQUENCE (FIX) ═══════════════
+-- ═══════════════ BOOT SEQUENCE ═══════════════
 task.spawn(function()
     while progressT < 1 do task.wait() end
     task.wait(0.15)
@@ -1352,12 +1494,12 @@ task.spawn(function()
 
     local floatPos = floatBtn.Position
     local vp = S.vpSize
-    local fbx = floatBtn.Position.X.Offset + 23 - vp.X / 2
-    local fby = floatPos.Y.Scale * vp.Y + floatPos.Y.Offset + 23 - vp.Y / 2
+    local fbx = floatBtn.Position.X.Offset + 24 - vp.X / 2
+    local fby = floatPos.Y.Scale * vp.Y + floatPos.Y.Offset + 24 - vp.Y / 2
 
     local collapse = TweenInfo.new(0.50, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     tween(splash, collapse, {
-        Size = UDim2.new(0, 46, 0, 46),
+        Size = UDim2.new(0, 48, 0, 48),
         Position = UDim2.new(0.5, fbx, 0.5, fby),
     })
     tween(orbGlyph, collapse, { TextTransparency = 1 })
@@ -1376,7 +1518,7 @@ task.spawn(function()
     task.wait(0.55)
     floatBtn.Visible = true
     floatBtn.Size = UDim2.new(0, 0, 0, 0)
-    tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 46, 0, 46) })
+    tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 48, 0, 48) })
     floatGlyph.TextTransparency = 1
     tween(floatGlyph, TWEEN_FADE, { TextTransparency = 0 })
     floatDot.Visible = false
@@ -1390,7 +1532,7 @@ task.spawn(function()
     updateStatusLabel()
 
     task.wait(0.4)
-    showToast("TOXIC " .. SUB .. " " .. VERSION .. " · ready")
+    showToast("TOXIC " .. VERSION .. " · ready")
 end)
 
 -- ════════════════════════════════════════════════════════════════
@@ -1513,7 +1655,6 @@ end
 
 -- ═══════════════ REGISTRO DE FEATURES ═══════════════
 do
-    -- MAIN
     local SpeedBoost = Tabs.Main:AddToggle("SpeedBoost", { Title = "Speed Boost", Default = false, Description = "boosts movement speed" })
     local Noclip = Tabs.Main:AddToggle("Noclip", { Title = "Noclip", Default = false, Description = "walk through walls" })
     local RmvFallDamage = Tabs.Main:AddToggle("RmvFallDamage", { Title = "Remove Fall Damage", Default = false, Description = "no fall damage" })
@@ -1584,7 +1725,6 @@ do
         end,
     })
 
-    -- MISC
     local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown" })
     local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely" })
 
@@ -1608,7 +1748,6 @@ do
         end
     end)
 
-    -- ESP
     local ItemESP = Tabs.Esp:AddToggle("ItemESP", { Title = "Items ESP", Default = false, Description = "highlight items on the map" })
     local PlayerESP = Tabs.Esp:AddToggle("PlayerESP", { Title = "Players ESP", Default = false, Description = "highlight players with health" })
 
@@ -1757,7 +1896,6 @@ do
     end)
 end
 
--- // New Item ESP listener
 game:GetService("Workspace").ChildAdded:Connect(function(obj)
     if Options.ItemESP and Options.ItemESP.Value then
         createESP(obj)
