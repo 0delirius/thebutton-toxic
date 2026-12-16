@@ -1,8 +1,8 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v3.0                               ║
+    ║   TOXIC · BUTTON v1.0                        ║
     ║   by @0delirius                              ║
-    ║   adapted: The Button (backend intact)       ║
+    ║   dedicated hub · The Button                 ║
     ╚══════════════════════════════════════════════╝
 ]]
 
@@ -11,7 +11,6 @@ local Players          = game:GetService("Players")
 local RunService       = game:GetService("RunService")
 local Workspace        = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
-local Lighting         = game:GetService("Lighting")
 local TweenService     = game:GetService("TweenService")
 
 local plr = Players.LocalPlayer
@@ -19,9 +18,11 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v3.0"
+local VERSION = "v1.0"
 local BRAND   = "TOXIC"
+local SUB     = "BUTTON"
 local HANDLE  = "@0delirius"
+local GAME    = "The Button"
 
 -- ═══════════════ THEME · TOXIC ═══════════════
 local T = {
@@ -70,14 +71,16 @@ end
 -- ═══════════════ STATE ═══════════════
 local S = {
     panelOpen = false,
-    focusedInput = nil,
     vpSize = Vector2.new(1920, 1080),
     splashActive = true,
     booted = false,
     activeTab = "MAIN",
     fps = 0, ping = nil,
-    lastPos = nil,
     dragging = { fb = false, panel = false },
+    tabWidgets = {},
+    tabData = {},
+    options = {},
+    activeFeatures = {},
 }
 
 -- ═══════════════ UTIL ═══════════════
@@ -162,7 +165,7 @@ do
         return f
     end
 
-    function Icons.speed(parent, size, color)
+    function Icons.main(parent, size, color)
         local f = baseIcon(parent, size)
         for i = 0, 2 do
             local bar = Instance.new("Frame")
@@ -294,7 +297,7 @@ local function guiParent()
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "ToxicMenu"
+gui.Name = "ToxicButtonMenu"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -311,9 +314,9 @@ updateViewport()
 -- ═══════════════ DIMENSÕES ═══════════════
 local PANEL_MIN_W = 320
 local PANEL_MAX_W = 480
-local PANEL_H_MAX = 340
+local PANEL_H_MAX = 360
 local HEADER_H = 64
-local TABS_H = 36
+local TABS_H = 38
 local FOOTER_H = 34
 local PANEL_OPEN_OFFSET = 30
 
@@ -351,7 +354,7 @@ local function showToast(msg, isErr)
     toast.Position = TOAST_HIDE
     toast.Visible = true
     tween(toast, TWEEN_POP, { Position = TOAST_SHOW })
-    task.delay(1.5, function()
+    task.delay(1.6, function()
         if toastToken ~= my then return end
         local out = tween(toast, TWEEN_FAST, { Position = TOAST_HIDE })
         out.Completed:Connect(function()
@@ -459,7 +462,7 @@ end)
 
 local splashBrand = Instance.new("TextLabel")
 splashBrand.Size = UDim2.new(1, 0, 0, 26)
-splashBrand.Position = UDim2.new(0, 0, 0.62, 0)
+splashBrand.Position = UDim2.new(0, 0, 0.60, 0)
 splashBrand.BackgroundTransparency = 1
 splashBrand.Text = BRAND
 splashBrand.TextColor3 = T.text
@@ -469,10 +472,22 @@ splashBrand.TextTransparency = 1
 splashBrand.ZIndex = 102
 splashBrand.Parent = splash
 
+local splashSub = Instance.new("TextLabel")
+splashSub.Size = UDim2.new(1, 0, 0, 14)
+splashSub.Position = UDim2.new(0, 0, 0.60, 30)
+splashSub.BackgroundTransparency = 1
+splashSub.Text = SUB .. "  ·  " .. GAME
+splashSub.TextColor3 = T.accentLt
+splashSub.Font = T.font
+splashSub.TextSize = 10
+splashSub.TextTransparency = 1
+splashSub.ZIndex = 102
+splashSub.Parent = splash
+
 local barBg = Instance.new("Frame")
 barBg.Size = UDim2.new(0, 180, 0, 3)
 barBg.AnchorPoint = Vector2.new(0.5, 0.5)
-barBg.Position = UDim2.new(0.5, 0, 0.78, 0)
+barBg.Position = UDim2.new(0.5, 0, 0.80, 0)
 barBg.BackgroundColor3 = T.border
 barBg.BorderSizePixel = 0
 barBg.ZIndex = 102
@@ -502,7 +517,7 @@ stroke(barGlow, T.accentLt, 2, 0.5)
 local splashStatus = Instance.new("TextLabel")
 splashStatus.Size = UDim2.new(0, 180, 0, 14)
 splashStatus.AnchorPoint = Vector2.new(0.5, 0.5)
-splashStatus.Position = UDim2.new(0.5, 0, 0.88, 0)
+splashStatus.Position = UDim2.new(0.5, 0, 0.89, 0)
 splashStatus.BackgroundTransparency = 1
 splashStatus.Text = "starting…"
 splashStatus.TextColor3 = T.subDim
@@ -513,11 +528,11 @@ splashStatus.ZIndex = 102
 splashStatus.Parent = splash
 
 local splashVer = Instance.new("TextLabel")
-splashVer.Size = UDim2.new(0, 40, 0, 12)
+splashVer.Size = UDim2.new(0, 80, 0, 12)
 splashVer.AnchorPoint = Vector2.new(1, 1)
 splashVer.Position = UDim2.new(1, -14, 1, -12)
 splashVer.BackgroundTransparency = 1
-splashVer.Text = VERSION
+splashVer.Text = SUB .. " " .. VERSION
 splashVer.TextColor3 = T.subDim
 splashVer.Font = T.font
 splashVer.TextSize = 9
@@ -530,13 +545,14 @@ task.spawn(function()
     tween(splash, TWEEN_OPEN, { Size = UDim2.new(0, calcPanelW(), 0, calcPanelH()) })
     task.wait(0.15)
     tween(splashBrand, TWEEN_FADE, { TextTransparency = 0 })
+    tween(splashSub, TWEEN_FADE, { TextTransparency = 0 })
     tween(splashStatus, TWEEN_FADE, { TextTransparency = 0 })
     tween(splashVer, TWEEN_FADE, { TextTransparency = 0.4 })
 end)
 
 local statusMessages = {
     [0]    = "starting…",
-    [0.35] = "loading modules…",
+    [0.35] = "loading button modules…",
     [0.7]  = "syncing…",
     [0.95] = "ready",
 }
@@ -557,6 +573,7 @@ local function setStatus(pct)
     end
 end
 
+-- progresso (CORRIGIDO: atualiza progressT)
 local progressT = 0
 task.spawn(function()
     local dur = 1.9
@@ -566,6 +583,7 @@ task.spawn(function()
         local pct = math.clamp(elapsed / dur, 0, 1)
         local eased = 1 - (1 - pct) * (1 - pct)
         barFill.Size = UDim2.new(eased, 0, 1, 0)
+        progressT = pct
         setStatus(pct)
         if pct >= 1 then break end
         task.wait()
@@ -685,7 +703,6 @@ corner(panel, 16)
 stroke(panel, T.border, 1)
 gradient(panel, T.panelHi, T.panel, 90)
 
--- drag bar
 local dragBar = Instance.new("Frame")
 dragBar.Size = UDim2.new(1, 0, 0, HEADER_H)
 dragBar.Position = UDim2.new(0, 0, 0, 0)
@@ -746,10 +763,27 @@ headerLogoGlyph.TextSize = 17
 headerLogoGlyph.ZIndex = 13
 headerLogoGlyph.Parent = headerLogo
 
-local brandLabel = mkLabel(panel, BRAND, 62, 14, 140, 22, 18, T.text, true)
+local brandLabel = mkLabel(panel, BRAND, 62, 12, 140, 22, 18, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 37, 200, 14, 9, T.subDim, false)
+local subLabel = mkLabel(panel, SUB .. "  ·  by " .. HANDLE .. "  ·  " .. VERSION, 62, 36, 260, 14, 9, T.subDim, false)
 subLabel.ZIndex = 12
+
+-- badge "game" no canto do header (info específica do jogo)
+local gameBadge = Instance.new("Frame")
+gameBadge.Size = UDim2.new(0, 90, 0, 18)
+gameBadge.Position = UDim2.new(1, -110, 0, 46)
+gameBadge.BackgroundColor3 = T.input
+gameBadge.BorderSizePixel = 0
+gameBadge.ZIndex = 12
+gameBadge.Parent = panel
+corner(gameBadge, 9)
+stroke(gameBadge, T.border, 1)
+local gameBadgeDot = mkDot(gameBadge, 5, T.accent)
+gameBadgeDot.Position = UDim2.new(0, 8, 0.5, -2.5)
+gameBadgeDot.ZIndex = 13
+local gameBadgeLbl = mkLabel(gameBadge, GAME, 18, 0, 68, 18, 8, T.subDim, false)
+gameBadgeLbl.ZIndex = 13
+gameBadgeLbl.Font = T.fontBold
 
 -- linha glow do header
 local headerLine = Instance.new("Frame")
@@ -806,7 +840,7 @@ local tabsBar = Instance.new("Frame")
 tabsBar.Size = UDim2.new(1, 0, 0, TABS_H)
 tabsBar.Position = UDim2.new(0, 0, 0, HEADER_H)
 tabsBar.BackgroundColor3 = T.panel
-tabsBar.BackgroundTransparency = 0.3
+tabsBar.BackgroundTransparency = 0.35
 tabsBar.BorderSizePixel = 0
 tabsBar.ZIndex = 4
 tabsBar.Parent = panel
@@ -865,15 +899,9 @@ statusLabel.Position = UDim2.new(1, -156, 1, -26)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Right
 statusLabel.ZIndex = 5
 
--- ═══════════════ FLUENT-COMPAT LAYER ═══════════════
--- Emula a interface do Fluent que o script original espera:
---   Options.<Name>.Value   → valor atual do toggle
---   :OnChanged(fn)         → callback chamado quando o toggle muda
--- Assim a lógica original não precisa ser tocada.
-
-local Options = {}
-local activeFeatures = {}
-local allToggleNames = {}
+-- ═══════════════ OPTIONS + ACTIVE TRACKER ═══════════════
+local Options = S.options
+local activeFeatures = S.activeFeatures
 
 local function updateStatusLabel()
     local active = {}
@@ -886,7 +914,7 @@ local function updateStatusLabel()
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.subDim })
     else
         local txt = "active: " .. table.concat(active, ", ")
-        if #txt > 26 then txt = "active: " .. #active .. " toggles" end
+        if #txt > 28 then txt = "active: " .. #active .. " toggles" end
         statusLabel.Text = txt
         tween(statusLabel, TWEEN_FAST, { TextColor3 = T.accentLt })
     end
@@ -904,7 +932,7 @@ local function cSection(parent, y, txt, iconFn)
     end
     local lbl = mkLabel(parent, txt, padX + offsetX, y, 200, 14, 9, T.accentLt, true)
     lbl.ZIndex = 5
-    return y + 20
+    return y + 22
 end
 
 local function cToggle(parent, y, label, hint, initial, onChange)
@@ -979,9 +1007,7 @@ local function cToggle(parent, y, label, hint, initial, onChange)
         local targetPos = state and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0)
         tween(knob, TWEEN_ELAST, { Position = targetPos })
         tween(knobGlow, TWEEN_FAST, { Transparency = state and 0.3 or 1 })
-        if fireCallback and onChange then
-            safe(onChange)
-        end
+        if fireCallback and onChange then safe(onChange) end
     end
 
     track.MouseButton1Click:Connect(function()
@@ -1022,7 +1048,6 @@ local function cButton(parent, y, label, hint, onApply)
         mkLabel(row, hint, 14, 26, 260, 12, 8, T.subDim, false).ZIndex = 6
     end
 
-    -- chevron indicator
     local chev = Instance.new("Frame")
     chev.Size = UDim2.new(0, 8, 0, 8)
     chev.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1051,14 +1076,11 @@ local function cButton(parent, y, label, hint, onApply)
     return row
 end
 
--- ═══════════════ API COMPATÍVEL COM FLUENT ═══════════════
--- Emula Tabs.Main:AddToggle("Name", {Title=..., Default=...}) e :AddButton({...})
--- Cada "tab" gerencia seus próprios widgets (armazenados para renderizar quando a aba é selecionada)
-
+-- ═══════════════ TABS API (compatível com Fluent) ═══════════════
 local tabsData = {
-    Main = { widgets = {}, title = "MAIN", icon = Icons.speed },
-    Esp  = { widgets = {}, title = "ESP",  icon = Icons.esp   },
-    Misc = { widgets = {}, title = "MISC", icon = Icons.misc  },
+    Main = { widgets = {}, title = "MAIN", icon = Icons.main },
+    Esp  = { widgets = {}, title = "ESP",  icon = Icons.esp  },
+    Misc = { widgets = {}, title = "MISC", icon = Icons.misc },
 }
 local tabOrder = { "Main", "Esp", "Misc" }
 
@@ -1069,15 +1091,12 @@ local function makeTabProxy(tabName)
         local title = (opts and opts.Title) or id
         local desc = (opts and opts.Description) or ""
 
-        -- cria entrada em Options para a lógica original ler/escrever
         if not Options[id] then
             Options[id] = { Value = default }
         else
             Options[id].Value = default
         end
-        table.insert(allToggleNames, id)
 
-        -- registra o widget na aba correspondente
         table.insert(tabsData[tabName].widgets, {
             kind = "toggle",
             id = id,
@@ -1087,17 +1106,13 @@ local function makeTabProxy(tabName)
             callbacks = {},
         })
 
-        -- retorna handle com :OnChanged (mesmo contrato do Fluent)
         local handle = {}
         handle.OnChanged = function(self2, fn)
-            local w = nil
             for _, t in ipairs(tabsData[tabName].widgets) do
-                if t.kind == "toggle" and t.id == id then w = t break end
-            end
-            if w then table.insert(w.callbacks, fn) end
-            -- se já foi renderizado, conecta direto no widget visual
-            if S[tabName .. "_widgets"] and S[tabName .. "_widgets"][id] then
-                table.insert(S[tabName .. "_widgets"][id].callbacks, fn)
+                if t.kind == "toggle" and t.id == id then
+                    table.insert(t.callbacks, fn)
+                    break
+                end
             end
         end
         return handle
@@ -1117,7 +1132,6 @@ local function makeTabProxy(tabName)
     end
 
     proxy.AddParagraph = function(self, opts)
-        -- ignorado (parágrafos de Telegram do autor original removidos)
         return {}
     end
 
@@ -1140,23 +1154,17 @@ local function renderTab(tabName)
     local widgets = data.widgets
     local y = 8
 
-    -- atualiza tab visual
-    for name, tabWidget in pairs(S.tabWidgets or {}) do
+    for name, tabWidget in pairs(S.tabWidgets) do
         local isActive = (name == tabName)
         tween(tabWidget.bg, TWEEN_FAST, { BackgroundColor3 = isActive and T.accent or T.elem })
         tween(tabWidget.lbl, TWEEN_FAST, { TextColor3 = isActive and T.bg or T.sub })
     end
 
-    -- percorre widgets e cria visual
-    S[tabName .. "_widgets"] = {}
-
     for _, w in ipairs(widgets) do
         if w.kind == "toggle" then
             local currentValue = Options[w.id] and Options[w.id].Value or w.default
             local row, setter = cToggle(contentHolder, y, w.title, w.hint, currentValue, function()
-                -- usuário clicou no toggle
                 Options[w.id].Value = not Options[w.id].Value
-                -- callbacks do OnChanged (registrados antes do render)
                 for _, cb in ipairs(w.callbacks) do
                     safe(cb)
                 end
@@ -1168,13 +1176,6 @@ local function renderTab(tabName)
                 updateStatusLabel()
             end)
             y = y + 56
-
-            -- wrap para refletir Options quando o valor muda por fora (ex: script original altera)
-            S[tabName .. "_widgets"][w.id] = {
-                row = row,
-                setter = setter,
-                callbacks = w.callbacks,
-            }
         elseif w.kind == "button" then
             cButton(contentHolder, y, w.title, w.hint, w.callback)
             y = y + 54
@@ -1183,12 +1184,10 @@ local function renderTab(tabName)
 end
 
 -- ═══════════════ TABS BAR ═══════════════
-S.tabWidgets = {}
-
-for i, tabName in ipairs(tabOrder) do
+for _, tabName in ipairs(tabOrder) do
     local data = tabsData[tabName]
     local tabBtn = Instance.new("TextButton")
-    tabBtn.Size = UDim2.new(0, 78, 0, 24)
+    tabBtn.Size = UDim2.new(0, 88, 0, 26)
     tabBtn.BackgroundColor3 = T.elem
     tabBtn.BorderSizePixel = 0
     tabBtn.Text = ""
@@ -1196,16 +1195,22 @@ for i, tabName in ipairs(tabOrder) do
     tabBtn.Active = true
     tabBtn.ZIndex = 6
     tabBtn.Parent = tabsList
-    corner(tabBtn, 12)
+    corner(tabBtn, 13)
     stroke(tabBtn, T.border, 1)
 
+    local tabIcon = data.icon(tabBtn, 10, T.sub)
+    tabIcon.Position = UDim2.new(0, 12, 0.5, -5)
+    tabIcon.ZIndex = 7
+
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.Size = UDim2.new(1, -26, 1, 0)
+    lbl.Position = UDim2.new(0, 26, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = data.title
     lbl.TextColor3 = T.sub
     lbl.Font = T.fontBold
     lbl.TextSize = 9
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.ZIndex = 7
     lbl.Parent = tabBtn
 
@@ -1336,7 +1341,7 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════ BOOT SEQUENCE ═══════════════
+-- ═══════════════ BOOT SEQUENCE (FIX) ═══════════════
 task.spawn(function()
     while progressT < 1 do task.wait() end
     task.wait(0.15)
@@ -1357,6 +1362,7 @@ task.spawn(function()
     })
     tween(orbGlyph, collapse, { TextTransparency = 1 })
     tween(splashBrand, TWEEN_FAST, { TextTransparency = 1 })
+    tween(splashSub, TWEEN_FAST, { TextTransparency = 1 })
     tween(barBg, TWEEN_FAST, { BackgroundTransparency = 1 })
     tween(barFill, TWEEN_FAST, { BackgroundTransparency = 1 })
     tween(splashStatus, TWEEN_FAST, { TextTransparency = 1 })
@@ -1384,11 +1390,11 @@ task.spawn(function()
     updateStatusLabel()
 
     task.wait(0.4)
-    showToast("TOXIC " .. VERSION .. " · ready")
+    showToast("TOXIC " .. SUB .. " " .. VERSION .. " · ready")
 end)
 
 -- ════════════════════════════════════════════════════════════════
---  BACKEND ORIGINAL DO THE BUTTON (adaptado, lógica intacta)
+--  BACKEND ORIGINAL — The Button (lógica intacta)
 -- ════════════════════════════════════════════════════════════════
 
 local players = game:GetService("Players")
@@ -1425,14 +1431,14 @@ local function createESP(obj)
             local text = Instance.new("TextLabel")
             text.Size = UDim2.new(1, 0, 1, 0)
             text.BackgroundTransparency = 1
-            text.TextColor3 = Color3.fromRGB(90, 210, 140)   -- TOXIC accent
+            text.TextColor3 = Color3.fromRGB(90, 210, 140)
             text.TextStrokeTransparency = 0
             text.Text = obj.Name .. " : " .. tostring(toolType)
             text.Parent = bgui
 
             local highlight = Instance.new("Highlight")
             highlight.Name = "ToolHighlight"
-            highlight.FillColor = Color3.fromRGB(90, 210, 140) -- TOXIC accent
+            highlight.FillColor = Color3.fromRGB(90, 210, 140)
             highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
             highlight.OutlineTransparency = 1
             highlight.Parent = folder
@@ -1462,14 +1468,14 @@ local function createPlayerESP(player)
         local text = Instance.new("TextLabel")
         text.Size = UDim2.new(1, 0, 1, 0)
         text.BackgroundTransparency = 1
-        text.TextColor3 = Color3.fromRGB(150, 235, 180)   -- TOXIC accentLt
+        text.TextColor3 = Color3.fromRGB(150, 235, 180)
         text.TextStrokeTransparency = 0
         text.Text = player.Name .. " : " .. tostring(math.floor(player.Character:FindFirstChildWhichIsA("Humanoid").Health))
         text.Parent = bgui
 
         local highlight = Instance.new("Highlight")
         highlight.Name = "PlayerHighlight"
-        highlight.FillColor = Color3.fromRGB(150, 235, 180) -- TOXIC accentLt
+        highlight.FillColor = Color3.fromRGB(150, 235, 180)
         highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
         highlight.FillTransparency = 0.7
         highlight.OutlineTransparency = 1
@@ -1505,24 +1511,24 @@ local function getItems()
     char:FindFirstChildWhichIsA("Humanoid").RootPart.CFrame = lastPos
 end
 
--- ═══════════════ MAIN TAB ═══════════════
+-- ═══════════════ REGISTRO DE FEATURES ═══════════════
 do
-    -- // Main Toggles
-    local SpeedBoost = Tabs.Main:AddToggle("SpeedBoost", { Title = "Speed Boost", Default = false })
-    local Noclip = Tabs.Main:AddToggle("Noclip", { Title = "Noclip", Default = false })
-    local RmvFallDamage = Tabs.Main:AddToggle("RmvFallDamage", { Title = "Remove Fall Damage", Default = false })
-    local ItemAura = Tabs.Main:AddToggle("ItemAura", { Title = "Item Aura", Default = false })
-    local InstantItem = Tabs.Main:AddToggle("InstantItem", { Title = "Instant Collect Items", Default = false })
+    -- MAIN
+    local SpeedBoost = Tabs.Main:AddToggle("SpeedBoost", { Title = "Speed Boost", Default = false, Description = "boosts movement speed" })
+    local Noclip = Tabs.Main:AddToggle("Noclip", { Title = "Noclip", Default = false, Description = "walk through walls" })
+    local RmvFallDamage = Tabs.Main:AddToggle("RmvFallDamage", { Title = "Remove Fall Damage", Default = false, Description = "no fall damage" })
+    local ItemAura = Tabs.Main:AddToggle("ItemAura", { Title = "Item Aura", Default = false, Description = "auto-pickup nearby items" })
+    local InstantItem = Tabs.Main:AddToggle("InstantItem", { Title = "Instant Collect Items", Default = false, Description = "constantly collects items" })
 
     Tabs.Main:AddButton({
         Title = "Collect All Items",
-        Description = "Teleports to every item and picks it up",
+        Description = "teleports to every item and picks it up",
         Callback = function() getItems() end,
     })
 
     Tabs.Main:AddButton({
         Title = "Fullbright",
-        Description = "Brightens the entire map",
+        Description = "brightens the entire map",
         Callback = function()
             game:GetService("Lighting").Brightness = 2
             game:GetService("Lighting").ClockTime = 14
@@ -1535,7 +1541,7 @@ do
     getgenv().zone = false
     Tabs.Main:AddButton({
         Title = "Safe Zone",
-        Description = "Teleport to a safe area and back",
+        Description = "teleport to a safe area and back",
         Callback = function()
             local c = game.Players.LocalPlayer.Character
             local rootPart = c and c:FindFirstChild("HumanoidRootPart")
@@ -1567,7 +1573,7 @@ do
 
     Tabs.Main:AddButton({
         Title = "Visible Landmines",
-        Description = "Reveals every landmine in the map",
+        Description = "reveals every landmine in the map",
         Callback = function()
             local mineField = game:GetService("Workspace"):FindFirstChild("Minefield")
             if mineField then
@@ -1578,9 +1584,9 @@ do
         end,
     })
 
-    -- // Misc Toggles (na aba Misc)
-    local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false })
-    local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false })
+    -- MISC
+    local RmvHitCooldown = Tabs.Misc:AddToggle("RmvHitCooldown", { Title = "Remove Hit Cooldown", Default = false, Description = "no hit cooldown" })
+    local InfJump = Tabs.Misc:AddToggle("InfJump", { Title = "Inf Jump", Default = false, Description = "jump infinitely" })
 
     local infJump
     infJumpDebounce = false
@@ -1602,9 +1608,9 @@ do
         end
     end)
 
-    -- // ESP Toggles
-    local ItemESP = Tabs.Esp:AddToggle("ItemESP", { Title = "Items ESP", Default = false })
-    local PlayerESP = Tabs.Esp:AddToggle("PlayerESP", { Title = "Players ESP", Default = false })
+    -- ESP
+    local ItemESP = Tabs.Esp:AddToggle("ItemESP", { Title = "Items ESP", Default = false, Description = "highlight items on the map" })
+    local PlayerESP = Tabs.Esp:AddToggle("PlayerESP", { Title = "Players ESP", Default = false, Description = "highlight players with health" })
 
     local playerESPUpdate
     PlayerESP:OnChanged(function()
@@ -1657,7 +1663,7 @@ do
 
     Tabs.Misc:AddButton({
         Title = "Inf Stamina",
-        Description = "Sets stamina to maximum",
+        Description = "sets stamina to maximum",
         Callback = function()
             hum:SetAttribute("MaxStamina", math.huge)
             hum:SetAttribute("Stamina", math.huge)
@@ -1666,7 +1672,7 @@ do
 
     Tabs.Misc:AddButton({
         Title = "Inf Inventory Size",
-        Description = "Expands inventory to infinity",
+        Description = "expands inventory to infinity",
         Callback = function()
             hum:SetAttribute("InventorySize", math.huge)
         end,
@@ -1740,7 +1746,6 @@ do
         end
     end)
 
-    -- // ESP Logic
     ItemESP:OnChanged(function()
         if Options.ItemESP.Value then
             for _, item in pairs(game:GetService("Workspace"):GetChildren()) do
@@ -1752,7 +1757,7 @@ do
     end)
 end
 
--- // New Item ESP (listener global)
+-- // New Item ESP listener
 game:GetService("Workspace").ChildAdded:Connect(function(obj)
     if Options.ItemESP and Options.ItemESP.Value then
         createESP(obj)
