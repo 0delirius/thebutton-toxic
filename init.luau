@@ -1,11 +1,14 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v3.5                               ║
+    ║   TOXIC · v3.6                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ║   + Fly module (FLY GUI V3 by XNEO)          ║
     ╚══════════════════════════════════════════════╝
 ]]
+
+-- ═══════════════ CONFIG ═══════════════
+local MUSIC_ID = ""  -- coloque "rbxassetid://1234567890" aqui (deixe "" para silencioso)
 
 -- ═══════════════ SERVICES ═══════════════
 local Players          = game:GetService("Players")
@@ -13,13 +16,14 @@ local RunService       = game:GetService("RunService")
 local Workspace        = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
 local TweenService     = game:GetService("TweenService")
+local SoundService     = game:GetService("SoundService")
 
 local plr = Players.LocalPlayer
 local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v3.5"
+local VERSION = "v3.6"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -62,6 +66,7 @@ local TWEEN_POP    = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirec
 local TWEEN_FADE   = TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_CARD   = TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local TWEEN_LOOP   = TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local TWEEN_PULSE  = TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local function tween(obj, info, props)
     local t = TweenService:Create(obj, info, props)
@@ -154,7 +159,65 @@ local function mkDot(parent, size, color)
     return d
 end
 
--- ═══════════════ RIPPLE (efeito de clique universal) ═══════════════
+-- ═══════════════ GUI PARENT + CLEANUP ═══════════════
+if getgenv().Toxic_UI then
+    pcall(function() getgenv().Toxic_UI:Destroy() end)
+end
+
+local function guiParent()
+    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+    if ok and cg then return cg end
+    return plr:WaitForChild("PlayerGui")
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ToxicMenu"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = guiParent()
+getgenv().Toxic_UI = gui
+
+-- ═══════════════ VIEWPORT ═══════════════
+local function updateViewport()
+    local cam = Workspace.CurrentCamera
+    if cam then S.vpSize = cam.ViewportSize end
+end
+updateViewport()
+
+-- ═══════════════ RIPPLE UNIVERSAL (efeito de toque em qualquer lugar) ═══════════════
+-- Camada de topo, ZIndex 1000. Cada InputBegan do UIS dispara um ripple no ponto.
+local rippleLayer = Instance.new("Frame")
+rippleLayer.Name = "RippleLayer"
+rippleLayer.Size = UDim2.new(1, 0, 1, 0)
+rippleLayer.BackgroundTransparency = 1
+rippleLayer.Active = false
+rippleLayer.ZIndex = 1000
+rippleLayer.Parent = gui
+
+local function spawnUniversalRipple(input, isErr)
+    local pos = input.Position
+    local sz = 56
+    local r = Instance.new("Frame")
+    r.Size = UDim2.new(0, 0, 0, 0)
+    r.AnchorPoint = Vector2.new(0.5, 0.5)
+    r.Position = UDim2.new(0, pos.X, 0, pos.Y)
+    r.BackgroundColor3 = isErr and T.err or T.accentLt
+    r.BackgroundTransparency = 0.65
+    r.BorderSizePixel = 0
+    r.Active = false
+    r.ZIndex = 1000
+    r.Parent = rippleLayer
+    corner(r, 999)
+    tween(r, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, sz, 0, sz),
+        BackgroundTransparency = 1,
+    }).Completed:Connect(function()
+        r:Destroy()
+    end)
+end
+
+-- efeito local (sobre um card específico, mais contido)
 local function rippleAtInput(parent, input, colorOverride)
     local absPos = parent.AbsolutePosition
     local absSize = parent.AbsoluteSize
@@ -180,7 +243,17 @@ local function rippleAtInput(parent, input, colorOverride)
     end)
 end
 
--- ═══════════════ BUBBLES LAYER (reutilizável) ═══════════════
+-- Hook global: qualquer toque/clique dispara ripple no ponto
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if S.splashActive then return end
+    safe(function()
+        spawnUniversalRipple(input, false)
+    end)
+end)
+
+-- ═══════════════ BUBBLES LAYER ═══════════════
 local function createBubbleLayer(parent, zIndex, opts)
     opts = opts or {}
     local layer = Instance.new("Frame")
@@ -229,10 +302,7 @@ local function createBubbleLayer(parent, zIndex, opts)
         end
     end)
 
-    layer.Destroying:Connect(function()
-        active = false
-    end)
-
+    layer.Destroying:Connect(function() active = false end)
     return layer
 end
 
@@ -553,32 +623,6 @@ do
     end
 end
 
--- ═══════════════ GUI PARENT + CLEANUP ═══════════════
-if getgenv().Toxic_UI then
-    pcall(function() getgenv().Toxic_UI:Destroy() end)
-end
-
-local function guiParent()
-    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
-    if ok and cg then return cg end
-    return plr:WaitForChild("PlayerGui")
-end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "ToxicMenu"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = guiParent()
-getgenv().Toxic_UI = gui
-
--- ═══════════════ VIEWPORT ═══════════════
-local function updateViewport()
-    local cam = Workspace.CurrentCamera
-    if cam then S.vpSize = cam.ViewportSize end
-end
-updateViewport()
-
 -- ═══════════════ DIMENSÕES ═══════════════
 local PANEL_MIN_W = 340
 local PANEL_MAX_W = 620
@@ -639,6 +683,30 @@ local function showToast(msg, isErr)
     end)
 end
 
+-- ═══════════════ MÚSICA DO SPLASH ═══════════════
+local splashMusic = nil
+if MUSIC_ID and MUSIC_ID ~= "" then
+    pcall(function()
+        splashMusic = Instance.new("Sound")
+        splashMusic.Name = "ToxicSplashMusic"
+        splashMusic.SoundId = MUSIC_ID
+        splashMusic.Volume = 1
+        splashMusic.Looped = true
+        splashMusic.Parent = SoundService
+        splashMusic:Play()
+    end)
+end
+
+local function stopSplashMusic()
+    if splashMusic then
+        pcall(function()
+            splashMusic:Stop()
+            splashMusic:Destroy()
+        end)
+        splashMusic = nil
+    end
+end
+
 -- ═══════════════ SPLASH ═══════════════
 local splash = Instance.new("Frame")
 splash.Name = "Splash"
@@ -655,11 +723,13 @@ gradient(splash, T.panelHi, T.panel, 90)
 
 createBubbleLayer(splash, 101, { rate = 0.35, maxSize = 6, minSize = 2, transparency = 0.85 })
 
+-- orb (aura pulsante)
 local orbHalo2 = Instance.new("Frame")
 orbHalo2.Size = UDim2.new(0, 96, 0, 96)
 orbHalo2.AnchorPoint = Vector2.new(0.5, 0.5)
 orbHalo2.Position = UDim2.new(0.5, 0, 0.35, 0)
 orbHalo2.BackgroundTransparency = 1
+orbHalo2.Active = false
 orbHalo2.ZIndex = 100
 orbHalo2.Parent = splash
 corner(orbHalo2, 48)
@@ -670,6 +740,7 @@ orbHalo.Size = UDim2.new(0, 78, 0, 78)
 orbHalo.AnchorPoint = Vector2.new(0.5, 0.5)
 orbHalo.Position = UDim2.new(0.5, 0, 0.35, 0)
 orbHalo.BackgroundTransparency = 1
+orbHalo.Active = false
 orbHalo.ZIndex = 101
 orbHalo.Parent = splash
 corner(orbHalo, 39)
@@ -681,6 +752,7 @@ orb.AnchorPoint = Vector2.new(0.5, 0.5)
 orb.Position = UDim2.new(0.5, 0, 0.35, 0)
 orb.BackgroundColor3 = T.accent
 orb.BorderSizePixel = 0
+orb.Active = false
 orb.ZIndex = 102
 orb.Parent = splash
 corner(orb, 29)
@@ -694,8 +766,28 @@ orbGlyph.Text = "T"
 orbGlyph.TextColor3 = T.bg
 orbGlyph.Font = T.fontBold
 orbGlyph.TextSize = 26
+orbGlyph.Active = false
 orbGlyph.ZIndex = 103
 orbGlyph.Parent = orb
+
+-- Animação de pulso da aura (loop contínuo)
+task.spawn(function()
+    while orb.Parent and not S.booted do
+        tween(orb, TWEEN_PULSE, { Size = UDim2.new(0, 64, 0, 64) })
+        tween(orbStroke, TWEEN_PULSE, { Transparency = 0.8 })
+        tween(orbHalo, TWEEN_PULSE, { Size = UDim2.new(0, 92, 0, 92) })
+        tween(orbHaloStroke, TWEEN_PULSE, { Transparency = 1 })
+        tween(orbHalo2, TWEEN_PULSE, { Size = UDim2.new(0, 116, 0, 116) })
+        task.wait(1.8)
+        if not orb.Parent or S.booted then break end
+        tween(orb, TWEEN_PULSE, { Size = UDim2.new(0, 58, 0, 58) })
+        tween(orbStroke, TWEEN_PULSE, { Transparency = 0.55 })
+        tween(orbHalo, TWEEN_PULSE, { Size = UDim2.new(0, 78, 0, 78) })
+        tween(orbHaloStroke, TWEEN_PULSE, { Transparency = 0.7 })
+        tween(orbHalo2, TWEEN_PULSE, { Size = UDim2.new(0, 96, 0, 96) })
+        task.wait(1.8)
+    end
+end)
 
 local splashBrand = Instance.new("TextLabel")
 splashBrand.Size = UDim2.new(1, 0, 0, 26)
@@ -706,6 +798,7 @@ splashBrand.TextColor3 = T.text
 splashBrand.Font = T.fontBold
 splashBrand.TextSize = 22
 splashBrand.TextTransparency = 1
+splashBrand.Active = false
 splashBrand.ZIndex = 102
 splashBrand.Parent = splash
 
@@ -718,6 +811,7 @@ splashSub.TextColor3 = T.accentLt
 splashSub.Font = T.font
 splashSub.TextSize = 10
 splashSub.TextTransparency = 1
+splashSub.Active = false
 splashSub.ZIndex = 102
 splashSub.Parent = splash
 
@@ -727,6 +821,7 @@ barBg.AnchorPoint = Vector2.new(0.5, 0.5)
 barBg.Position = UDim2.new(0.5, 0, 0.80, 0)
 barBg.BackgroundColor3 = T.borderLo
 barBg.BorderSizePixel = 0
+barBg.Active = false
 barBg.ZIndex = 102
 barBg.Parent = splash
 corner(barBg, 1)
@@ -735,6 +830,7 @@ local barFill = Instance.new("Frame")
 barFill.Size = UDim2.new(0, 0, 1, 0)
 barFill.BackgroundColor3 = T.accent
 barFill.BorderSizePixel = 0
+barFill.Active = false
 barFill.ZIndex = 103
 barFill.Parent = barBg
 corner(barFill, 1)
@@ -750,6 +846,7 @@ splashStatus.TextColor3 = T.subDim
 splashStatus.Font = T.font
 splashStatus.TextSize = 9
 splashStatus.TextTransparency = 1
+splashStatus.Active = false
 splashStatus.ZIndex = 102
 splashStatus.Parent = splash
 
@@ -763,6 +860,7 @@ splashVer.TextColor3 = T.subDim
 splashVer.Font = T.font
 splashVer.TextSize = 8
 splashVer.TextTransparency = 1
+splashVer.Active = false
 splashVer.ZIndex = 102
 splashVer.Parent = splash
 
@@ -815,7 +913,7 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════ FLOAT BUTTON (T) — v3.5 ═══════════════
+-- ═══════════════ FLOAT BUTTON ═══════════════
 local floatBtn = Instance.new("TextButton")
 floatBtn.Size = UDim2.new(0, 44, 0, 44)
 floatBtn.Position = UDim2.new(0, 16, 0.5, -22)
@@ -864,13 +962,7 @@ local function pulseFloatBtn()
     end)
 end
 
--- estado de drag do float
-local floatDrag = {
-    active = false,
-    moved  = false,
-    start  = nil,
-    startPos = nil,
-}
+local floatDrag = { active = false, moved = false, start = nil, startPos = nil }
 
 floatBtn.InputBegan:Connect(function(input)
     if input.UserInputType ~= Enum.UserInputType.MouseButton1
@@ -879,7 +971,6 @@ floatBtn.InputBegan:Connect(function(input)
     floatDrag.moved = false
     floatDrag.start = input.Position
     floatDrag.startPos = floatBtn.Position
-    rippleAtInput(floatBtn, input, T.accentLt)
 end)
 
 -- ═══════════════ TOAST INSTANCE ═══════════════
@@ -890,6 +981,7 @@ toast.Position = TOAST_HIDE
 toast.BackgroundColor3 = T.surface2
 toast.BorderSizePixel = 0
 toast.Visible = false
+toast.Active = false
 toast.ZIndex = 50
 toast.Parent = gui
 corner(toast, 16)
@@ -904,6 +996,7 @@ toastText.TextColor3 = T.text
 toastText.Font = T.fontBold
 toastText.TextSize = 10
 toastText.TextXAlignment = Enum.TextXAlignment.Left
+toastText.Active = false
 toastText.ZIndex = 22
 toastText.Parent = toast
 
@@ -912,6 +1005,7 @@ toastProgress.Size = UDim2.new(1, 0, 0, 2)
 toastProgress.Position = UDim2.new(0, 0, 1, -2)
 toastProgress.BackgroundColor3 = T.accent
 toastProgress.BorderSizePixel = 0
+toastProgress.Active = false
 toastProgress.ZIndex = 23
 toastProgress.Parent = toast
 corner(toastProgress, 1)
@@ -964,15 +1058,20 @@ end
 
 createBubbleLayer(panel, 90, { rate = 0.5, maxSize = 5, minSize = 2, transparency = 0.85 })
 
-local dragBar = Instance.new("Frame")
-dragBar.Size = UDim2.new(1, 0, 0, HEADER_H)
-dragBar.Position = UDim2.new(0, 0, 0, 0)
-dragBar.BackgroundTransparency = 1
-dragBar.Active = true
-dragBar.ZIndex = 10
-dragBar.Parent = panel
+-- ─── HEADER DRAG (TextButton próprio para drag garantido) ────
+local panelDragBtn = Instance.new("TextButton")
+panelDragBtn.Name = "PanelDragBtn"
+panelDragBtn.Size = UDim2.new(1, 0, 0, HEADER_H)
+panelDragBtn.Position = UDim2.new(0, 0, 0, 0)
+panelDragBtn.BackgroundTransparency = 1
+panelDragBtn.Text = ""
+panelDragBtn.AutoButtonColor = false
+panelDragBtn.Active = true
+panelDragBtn.ZIndex = 11
+panelDragBtn.Parent = panel
+corner(panelDragBtn, 18)
 
-dragBar.InputBegan:Connect(function(input)
+panelDragBtn.InputBegan:Connect(function(input)
     if input.UserInputType ~= Enum.UserInputType.MouseButton1
     and input.UserInputType ~= Enum.UserInputType.Touch then return end
     S.dragging.panel = true
@@ -987,7 +1086,7 @@ headerLogo.BackgroundColor3 = T.accent
 headerLogo.BorderSizePixel = 0
 headerLogo.Active = false
 headerLogo.ZIndex = 12
-headerLogo.Parent = dragBar
+headerLogo.Parent = panelDragBtn
 corner(headerLogo, 10)
 gradient3(headerLogo, T.accentLt, T.accent, T.accentDk, 135)
 local headerLogoStroke = stroke(headerLogo, T.accentLt, 1.2, 0.55)
@@ -1013,38 +1112,12 @@ headerLogoGlyph.Active = false
 headerLogoGlyph.ZIndex = 13
 headerLogoGlyph.Parent = headerLogo
 
-local brandLabel = mkLabel(panel, BRAND, 62, 10, 200, 22, 18, T.text, true)
+local brandLabel = mkLabel(panelDragBtn, BRAND, 62, 10, 200, 22, 18, T.text, true)
 brandLabel.ZIndex = 12
-local subLabel = mkLabel(panel, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 34, 260, 13, 9, T.subDim, false)
+local subLabel = mkLabel(panelDragBtn, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 34, 260, 13, 9, T.subDim, false)
 subLabel.ZIndex = 12
 
-local gameBadge = Instance.new("Frame")
-gameBadge.Size = UDim2.new(0, 110, 0, 22)
-gameBadge.AnchorPoint = Vector2.new(1, 0)
-gameBadge.Position = UDim2.new(1, -62, 0, 36)
-gameBadge.BackgroundColor3 = T.input
-gameBadge.BorderSizePixel = 0
-gameBadge.Active = false
-gameBadge.ZIndex = 12
-gameBadge.Parent = panel
-corner(gameBadge, 11)
-stroke(gameBadge, T.borderLo, 1)
-local gameBadgeDot = mkDot(gameBadge, 5, T.accent)
-gameBadgeDot.Position = UDim2.new(0, 9, 0.5, -2.5)
-gameBadgeDot.ZIndex = 13
-local gameBadgeLbl = mkLabel(gameBadge, GAME, 19, 0, 86, 22, 8, T.sub, true)
-gameBadgeLbl.ZIndex = 13
-
-local headerLine = Instance.new("Frame")
-headerLine.Size = UDim2.new(1, -36, 0, 1)
-headerLine.Position = UDim2.new(0, 18, 0, HEADER_H)
-headerLine.BackgroundColor3 = T.borderLo
-headerLine.BorderSizePixel = 0
-headerLine.Active = false
-headerLine.ZIndex = 14
-headerLine.Parent = panel
-gradient3(headerLine, T.panel, T.accentDim, T.panel, 0)
-
+-- Botão close (fora do panelDragBtn, irmão em ZIndex maior)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 28, 0, 28)
 closeBtn.AnchorPoint = Vector2.new(1, 0)
@@ -1074,12 +1147,34 @@ closeBtn.MouseLeave:Connect(function()
         if f:IsA("Frame") then tween(f, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
     end
 end)
-closeBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        rippleAtInput(closeBtn, input, T.err)
-    end
-end)
+
+-- Badge (fora do panelDragBtn)
+local gameBadge = Instance.new("Frame")
+gameBadge.Size = UDim2.new(0, 110, 0, 22)
+gameBadge.AnchorPoint = Vector2.new(1, 0)
+gameBadge.Position = UDim2.new(1, -62, 0, 36)
+gameBadge.BackgroundColor3 = T.input
+gameBadge.BorderSizePixel = 0
+gameBadge.Active = false
+gameBadge.ZIndex = 12
+gameBadge.Parent = panel
+corner(gameBadge, 11)
+stroke(gameBadge, T.borderLo, 1)
+local gameBadgeDot = mkDot(gameBadge, 5, T.accent)
+gameBadgeDot.Position = UDim2.new(0, 9, 0.5, -2.5)
+gameBadgeDot.ZIndex = 13
+local gameBadgeLbl = mkLabel(gameBadge, GAME, 19, 0, 86, 22, 8, T.sub, true)
+gameBadgeLbl.ZIndex = 13
+
+local headerLine = Instance.new("Frame")
+headerLine.Size = UDim2.new(1, -36, 0, 1)
+headerLine.Position = UDim2.new(0, 18, 0, HEADER_H)
+headerLine.BackgroundColor3 = T.borderLo
+headerLine.BorderSizePixel = 0
+headerLine.Active = false
+headerLine.ZIndex = 14
+headerLine.Parent = panel
+gradient3(headerLine, T.panel, T.accentDim, T.panel, 0)
 
 -- ═══════════════ TABS ═══════════════
 local tabsBar = Instance.new("Frame")
@@ -1536,13 +1631,6 @@ for _, tabName in ipairs(S.tabOrder) do
     lbl.Active = false
     lbl.Parent = tabBtn
 
-    tabBtn.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            rippleAtInput(tabBtn, input)
-        end
-    end)
-
     tabBtn.MouseButton1Click:Connect(function()
         S.activeTab = tabName
         renderTab(tabName)
@@ -1618,7 +1706,6 @@ end
 
 closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
 
--- clique real (Roblox cancela automaticamente se houve drag)
 floatBtn.MouseButton1Click:Connect(function()
     if S.splashActive then return end
     if floatDrag.moved then return end
@@ -1705,6 +1792,10 @@ task.spawn(function()
     tween(splashStroke, TWEEN_FAST, { Transparency = 1 })
 
     task.wait(0.55)
+    S.splashActive = false
+    S.booted = true
+    stopSplashMusic()
+
     floatBtn.Visible = true
     floatBtn.Size = UDim2.new(0, 0, 0, 0)
     tween(floatBtn, TWEEN_POP, { Size = UDim2.new(0, 44, 0, 44) })
@@ -1714,8 +1805,6 @@ task.spawn(function()
     task.delay(0.22, function() floatDot.Visible = true end)
 
     splash:Destroy()
-    S.splashActive = false
-    S.booted = true
 
     renderTab("Move")
     updateStatusLabel()
@@ -2084,7 +2173,7 @@ end)
 
 -- ════════════════════════════════════════════════════════════════
 --  FLY MODULE · backend original (FLY GUI V3 by XNEO)
---  + UI padronizada TOXIC (v3.5 — drag garantido)
+--  + UI padronizada TOXIC (v3.6 — drag garantido + pílula livre)
 -- ════════════════════════════════════════════════════════════════
 
 speeds = 1
@@ -2092,7 +2181,6 @@ nowe = false
 
 local speaker = Players.LocalPlayer
 
--- ═══════════════ FLY PANEL ═══════════════
 local flyPanel       = nil
 local flyMini        = nil
 local flySpeedLabel  = nil
@@ -2350,7 +2438,7 @@ local function buildFlyPanel()
     f.BackgroundColor3 = T.panel
     f.BorderSizePixel = 0
     f.Visible = false
-    f.Active = false
+    f.Active = true
     f.ZIndex = 40
     f.Parent = gui
     corner(f, 14)
@@ -2359,7 +2447,7 @@ local function buildFlyPanel()
 
     createBubbleLayer(f, 90, { rate = 0.55, maxSize = 4, minSize = 2, transparency = 0.85 })
 
-    -- ─── HEADER DRAG (TextButton nativo) ─────────────────────────
+    -- Header drag (TextButton)
     local headerDrag = Instance.new("TextButton")
     headerDrag.Name = "FlyHeaderDrag"
     headerDrag.Size = UDim2.new(1, 0, 0, 34)
@@ -2411,10 +2499,9 @@ local function buildFlyPanel()
         S.dragging.fly = true
         S.dragging.flyStart = input.Position
         S.dragging.flyStartPos = f.Position
-        rippleAtInput(headerDrag, input)
     end)
 
-    -- ─── Botões min/close (irmãos, ZIndex maior) ─────────────────
+    -- Botões min / close
     local minBtn = Instance.new("TextButton")
     minBtn.Size = UDim2.new(0, 24, 0, 24)
     minBtn.AnchorPoint = Vector2.new(1, 0.5)
@@ -2473,18 +2560,6 @@ local function buildFlyPanel()
             if ch:IsA("Frame") then tween(ch, TWEEN_FAST, { BackgroundColor3 = T.sub }) end
         end
     end)
-    minBtn.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            rippleAtInput(minBtn, input)
-        end
-    end)
-    closeFly.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            rippleAtInput(closeFly, input, T.err)
-        end
-    end)
 
     local headerLine = Instance.new("Frame")
     headerLine.Size = UDim2.new(1, -20, 0, 1)
@@ -2496,7 +2571,7 @@ local function buildFlyPanel()
     headerLine.Parent = f
     gradient(headerLine, T.accentDim, T.borderLo, 0)
 
-    -- Row Speed
+    -- Speed row
     local speedRow = Instance.new("Frame")
     speedRow.Size = UDim2.new(1, -20, 0, 44)
     speedRow.Position = UDim2.new(0, 10, 0, 42)
@@ -2542,17 +2617,11 @@ local function buildFlyPanel()
             tween(b, TWEEN_FAST, { BackgroundColor3 = T.input })
             tween(bs, TWEEN_FAST, { Color = T.borderLo })
         end)
-        b.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-                rippleAtInput(b, input)
-            end
-        end)
         b.MouseButton1Click:Connect(onClick)
         return b
     end
 
-    local plusBtn = mkStepBtn(speedRow, -10, "+", function()
+    mkStepBtn(speedRow, -10, "+", function()
         flyPlusHandler()
         if flySpeedLabel then
             flySpeedLabel.Text = tostring(speeds)
@@ -2577,7 +2646,7 @@ local function buildFlyPanel()
     corner(flySpeedLabel, 7)
     stroke(flySpeedLabel, T.borderLo, 1)
 
-    local minusBtn = mkStepBtn(speedRow, -82, "−", function()
+    mkStepBtn(speedRow, -82, "−", function()
         flyMineHandler()
         if flySpeedLabel then
             flySpeedLabel.Text = tostring(speeds)
@@ -2587,7 +2656,7 @@ local function buildFlyPanel()
         if speeds == 1 then showToast("speed = 1 (min)", true) end
     end)
 
-    -- Row Altitude
+    -- Altitude row
     local altRow = Instance.new("Frame")
     altRow.Size = UDim2.new(1, -20, 0, 44)
     altRow.Position = UDim2.new(0, 10, 0, 92)
@@ -2629,7 +2698,6 @@ local function buildFlyPanel()
         b.InputBegan:Connect(function(input)
             if input.UserInputType ~= Enum.UserInputType.MouseButton1
             and input.UserInputType ~= Enum.UserInputType.Touch then return end
-            rippleAtInput(b, input)
             if held then return end
             held = true
             tween(b, TWEEN_FAST, { BackgroundColor3 = T.accent })
@@ -2664,9 +2732,12 @@ local function buildFlyPanel()
         flyOpenState = false
         flyMinimized = true
         flyUIHidden  = false
+        -- Salva posição atual do painel
+        local curPos = f.Position
         f.Visible = false
         if flyMini then
-            flyMini.Position = UDim2.new(0, 16, 1, -FLY_MINI_H - 16)
+            -- Pílula aparece na MESMA posição do painel (canto superior esquerdo igual)
+            flyMini.Position = curPos
             flyMini.Visible = true
             flyMini.Size = UDim2.new(0, FLY_MINI_W * 0.9, 0, FLY_MINI_H * 0.9)
             flyMini.BackgroundTransparency = 1
@@ -2683,12 +2754,12 @@ local function buildFlyPanel()
         showToast("fly · panel closed (still active)", false)
     end)
 
-    -- Pílula minimizada (TextButton)
+    -- Pílula minimizada
     local mini = Instance.new("TextButton")
     mini.Name = "FlyMini"
     mini.Size = UDim2.new(0, FLY_MINI_W, 0, FLY_MINI_H)
     mini.AnchorPoint = Vector2.new(0, 0)
-    mini.Position = UDim2.new(0, 16, 1, -FLY_MINI_H - 16)
+    mini.Position = UDim2.new(0.5, 300, 0.5, -15)
     mini.BackgroundColor3 = T.surface2
     mini.Text = ""
     mini.AutoButtonColor = false
@@ -2732,19 +2803,15 @@ local function buildFlyPanel()
     miniExpand.MouseLeave:Connect(function()
         tween(miniExpand, TWEEN_FAST, { BackgroundColor3 = T.input })
     end)
-    miniExpand.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            rippleAtInput(miniExpand, input)
-        end
-    end)
     miniExpand.MouseButton1Click:Connect(function()
         if not nowe then return end
         flyMinimized = false
         flyOpenState = true
         flyUIHidden  = false
+        -- Salva posição atual da pílula
+        local curPos = mini.Position
         mini.Visible = false
-        f.Position = mini.Position
+        f.Position = curPos
         f.Visible = true
         f.Size = UDim2.new(0, FLY_W * 0.9, 0, FLY_H * 0.9)
         f.BackgroundTransparency = 1
@@ -2760,7 +2827,6 @@ local function buildFlyPanel()
         S.dragging.flyMini = true
         S.dragging.flyMiniStart = input.Position
         S.dragging.flyMiniStartPos = mini.Position
-        rippleAtInput(mini, input)
     end)
 
     flyMini = mini
@@ -2807,14 +2873,14 @@ local function closeFlyPanel(hard)
     flyUIHidden  = hard and true or false
 end
 
--- ═══════════════ Input global (drag) ═══════════════
+-- ═══════════════ Input global ═══════════════
 UserInputService.InputChanged:Connect(function(input)
     if input.UserInputType ~= Enum.UserInputType.MouseMovement
     and input.UserInputType ~= Enum.UserInputType.Touch then return end
     local vp = S.vpSize
     if vp.X <= 0 then return end
 
-    -- Float button
+    -- Float
     if floatDrag.active and floatBtn.Visible then
         local d = input.Position - floatDrag.start
         if not floatDrag.moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
@@ -2830,7 +2896,7 @@ UserInputService.InputChanged:Connect(function(input)
         end
     end
 
-    -- Main panel
+    -- Panel principal
     if S.dragging.panel then
         local d = input.Position - S.dragging.panelStart
         local pw = panel.Size.X.Offset
@@ -2891,7 +2957,7 @@ plr.CharacterAdded:Connect(function(newChar)
     end
 end)
 
--- ═══════════════ Card Fly na aba Move ═══════════════
+-- ═══════════════ Card Fly ═══════════════
 local Fly = Tabs.Move:AddToggle("Fly", {
     Title = "Fly",
     Default = false,
@@ -2941,12 +3007,6 @@ renderTab = function(tabName)
                 cfgBtn.MouseLeave:Connect(function()
                     tween(cfgBtn, TWEEN_FAST, { BackgroundColor3 = T.input })
                     tween(cs, TWEEN_FAST, { Color = T.borderLo })
-                end)
-                cfgBtn.InputBegan:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1
-                    or input.UserInputType == Enum.UserInputType.Touch then
-                        rippleAtInput(cfgBtn, input)
-                    end
                 end)
                 cfgBtn.MouseButton1Click:Connect(function()
                     if Options.Fly and Options.Fly.Value then
