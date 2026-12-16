@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v4.0                               ║
+    ║   TOXIC · v4.1                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ║   + Fly module (FLY GUI V3 by XNEO)          ║
@@ -23,7 +23,7 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v4.0"
+local VERSION = "v4.1"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -86,8 +86,8 @@ local S = {
     options = {},
     activeFeatures = {},
     tabOrder = { "Move", "Items", "Visual", "Combat" },
-    -- drag state (global, controlado via InputBegan do header + InputChanged global)
     drag = { target = nil, start = nil, startPos = nil, moved = false },
+    floatClicked = false,
 }
 
 -- ═══════════════ UTIL ═══════════════
@@ -857,10 +857,7 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════ FLOAT BUTTON (T) ═══════════════
--- ARQUITETURA CORRETA: Frame com Active=true, SEM filhos clicáveis (filhos Active=false).
--- O drag é capturado pelo InputBegan do Frame; o clique é capturado via InputEnded
--- (se não houve movimento > 4px, é clique).
+-- ═══════════════ FLOAT BUTTON (T) — v4.1 ═══════════════
 local floatBtn = Instance.new("Frame")
 floatBtn.Name = "FloatButton"
 floatBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -908,8 +905,8 @@ local function pulseFloatBtn()
     end)
 end
 
--- Drag via InputBegan do FRAME (não tem filhos clicáveis)
-local floatPressInput = nil
+-- InputBegan no floatBtn (Frame) → seta drag target + flag "floatClicked".
+-- O clique real é disparado no UserInputService.InputEnded global (mais abaixo).
 floatBtn.InputBegan:Connect(function(input)
     if input.UserInputType ~= Enum.UserInputType.MouseButton1
     and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -917,19 +914,7 @@ floatBtn.InputBegan:Connect(function(input)
     S.drag.start = input.Position
     S.drag.startPos = floatBtn.Position
     S.drag.moved = false
-    floatPressInput = input
-
-    input.Changed:Connect(function()
-        if input.UserInputState == Enum.UserInputState.End then
-            if S.drag.target == "float" then
-                local wasMoved = S.drag.moved
-                S.drag.target = nil
-                if not wasMoved and not S.splashActive then
-                    setOpen(not S.panelOpen)
-                end
-            end
-        end
-    end)
+    S.floatClicked = true
 end)
 
 -- ═══════════════ TOAST INSTANCE ═══════════════
@@ -1017,11 +1002,8 @@ end
 
 createBubbleLayer(panel, 90, { rate = 0.5, maxSize = 5, minSize = 2, transparency = 0.85 })
 
--- ARQUITETURA CORRETA:
--- headerDrag é um Frame separado (Active=true) SEM filhos clicáveis
--- Os elementos visuais (logo, título) são filhos com Active=false
--- Os botões (close, badge) são IRMÃOS do headerDrag em ZIndex maior
-
+-- headerDrag: Frame separado (Active=true) SEM filhos clicáveis.
+-- closeBtn e gameBadge são IRMÃOS (ZIndex maior) → não roubam input do headerDrag.
 local headerDrag = Instance.new("Frame")
 headerDrag.Name = "HeaderDrag"
 headerDrag.Size = UDim2.new(1, 0, 0, HEADER_H)
@@ -1039,17 +1021,8 @@ headerDrag.InputBegan:Connect(function(input)
     S.drag.start = input.Position
     S.drag.startPos = panel.Position
     S.drag.moved = false
-
-    input.Changed:Connect(function()
-        if input.UserInputState == Enum.UserInputState.End then
-            if S.drag.target == "panel" then
-                S.drag.target = nil
-            end
-        end
-    end)
 end)
 
--- Elementos visuais dentro do headerDrag (todos Active=false)
 local headerLogo = Instance.new("Frame")
 headerLogo.Size = UDim2.new(0, 34, 0, 34)
 headerLogo.Position = UDim2.new(0, 18, 0.5, -17)
@@ -1088,7 +1061,6 @@ brandLabel.ZIndex = 12
 local subLabel = mkLabel(headerDrag, "by " .. HANDLE .. "  ·  " .. VERSION, 62, 34, 260, 13, 9, T.subDim, false)
 subLabel.ZIndex = 12
 
--- closeBtn é IRMÃO do headerDrag (não filho), ZIndex maior → recebe clique normalmente
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 28, 0, 28)
 closeBtn.AnchorPoint = Vector2.new(1, 0)
@@ -2125,7 +2097,7 @@ end)
 
 -- ════════════════════════════════════════════════════════════════
 --  FLY MODULE · backend original (FLY GUI V3 by XNEO)
---  + UI padronizada TOXIC (v4.0 — arquitetura de drag corrigida)
+--  + UI padronizada TOXIC (v4.1 — clique float corrigido via InputEnded)
 -- ════════════════════════════════════════════════════════════════
 
 speeds = 1
@@ -2395,10 +2367,6 @@ local function buildFlyPanel()
 
     createBubbleLayer(f, 90, { rate = 0.55, maxSize = 4, minSize = 2, transparency = 0.85 })
 
-    -- ARQUITETURA CORRETA:
-    -- headerDrag é um Frame SEPARADO (Active=true) SEM filhos clicáveis.
-    -- Os botões (min, close, +, −, ▲, ▼) são IRMÃOS do headerDrag em ZIndex maior.
-
     local headerDrag = Instance.new("Frame")
     headerDrag.Name = "FlyHeaderDrag"
     headerDrag.Size = UDim2.new(1, 0, 0, 34)
@@ -2416,15 +2384,8 @@ local function buildFlyPanel()
         S.drag.start = input.Position
         S.drag.startPos = f.Position
         S.drag.moved = false
-
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                if S.drag.target == "fly" then S.drag.target = nil end
-            end
-        end)
     end)
 
-    -- Elementos visuais dentro do headerDrag (todos Active=false)
     for i = 0, 2 do
         local grip = Instance.new("Frame")
         grip.Size = UDim2.new(0, 3, 0, 3)
@@ -2458,7 +2419,6 @@ local function buildFlyPanel()
     local statusTxt = mkLabel(headerDrag, "active", 52, 0, 50, 34, 9, T.accentLt, false)
     statusTxt.ZIndex = 42
 
-    -- Botões min/close são IRMÃOS do headerDrag (não filhos), ZIndex maior
     local minBtn = Instance.new("TextButton")
     minBtn.Size = UDim2.new(0, 24, 0, 24)
     minBtn.AnchorPoint = Vector2.new(1, 0.5)
@@ -2686,7 +2646,6 @@ local function buildFlyPanel()
         flyOpenState = false
         flyMinimized = true
         flyUIHidden  = false
-        -- Pílula aparece NA POSIÇÃO EXATA do painel
         local curPos = f.Position
         f.Visible = false
         if flyMini then
@@ -2707,8 +2666,6 @@ local function buildFlyPanel()
         showToast("fly · panel closed (still active)", false)
     end)
 
-    -- ARQUITETURA CORRETA DA PÍLULA:
-    -- pílula é um Frame (Active=true) SEM filhos clicáveis; o expandBtn é IRMÃO dela.
     local mini = Instance.new("Frame")
     mini.Name = "FlyMini"
     mini.Size = UDim2.new(0, FLY_MINI_W, 0, FLY_MINI_H)
@@ -2731,12 +2688,6 @@ local function buildFlyPanel()
         S.drag.start = input.Position
         S.drag.startPos = mini.Position
         S.drag.moved = false
-
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                if S.drag.target == "flyMini" then S.drag.target = nil end
-            end
-        end)
     end)
 
     local miniDot = mkDot(mini, 5, T.accent)
@@ -2747,7 +2698,6 @@ local function buildFlyPanel()
     local miniLbl = mkLabel(mini, "FLY", 19, 0, 36, FLY_MINI_H, 9, T.text, true)
     miniLbl.ZIndex = 41
 
-    -- expandBtn é IRMÃO da pílula (não filho), ZIndex maior → clique funciona
     local miniExpand = Instance.new("TextButton")
     miniExpand.Size = UDim2.new(0, 18, 0, 18)
     miniExpand.AnchorPoint = Vector2.new(1, 0.5)
@@ -2828,8 +2778,6 @@ local function closeFlyPanel(hard)
 end
 
 -- ═══════════════ DRAG HANDLER GLOBAL ═══════════════
--- O InputBegan de cada elemento já seta S.drag.target + start + startPos.
--- Aqui só movemos no InputChanged e limpamos no InputEnded.
 UserInputService.InputChanged:Connect(function(input)
     if not S.drag.target then return end
     if input.UserInputType ~= Enum.UserInputType.MouseMovement
@@ -2870,10 +2818,17 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
--- Limpeza global (redundância segura caso algum input.Changed não dispare)
+-- InputEnded global: dispara clique do float (se foi clique sem drag) + limpa estado.
 UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
+        -- Clique do float (se iniciou e não arrastou)
+        if S.floatClicked then
+            S.floatClicked = false
+            if not S.drag.moved and not S.splashActive then
+                setOpen(not S.panelOpen)
+            end
+        end
         S.drag.target = nil
         S.drag.moved = false
     end
