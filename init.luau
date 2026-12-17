@@ -8,7 +8,7 @@
 -- ==========================================================
 
 -- [0] Splash (edite aqui se quiser som)
-local SPLASH_MUSIC_ID = ""       -- ex: "rbxassetid://1234567890"
+local SPLASH_MUSIC_ID = "rbxassetid://73141977755863"       -- ex: "rbxassetid://1234567890"
 local SPLASH_MUSIC_VOLUME = 0.25
 
 if getgenv().MOON_HUB and type(getgenv().MOON_HUB.Destroy) == "function" then
