@@ -1,6 +1,6 @@
 --[[
     ╔══════════════════════════════════════════════╗
-    ║   TOXIC · v4.2                               ║
+    ║   TOXIC · v4.3                               ║
     ║   by @0delirius                              ║
     ║   dedicated hub · The Button                 ║
     ║   + Fly module (FLY GUI V3 by XNEO)          ║
@@ -23,7 +23,7 @@ local char = plr.Character or plr.CharacterAdded:Wait()
 local hum = char and char:FindFirstChildWhichIsA("Humanoid")
 
 -- ═══════════════ BRAND ═══════════════
-local VERSION = "v4.2"
+local VERSION = "v4.3"
 local BRAND   = "TOXIC"
 local HANDLE  = "@0delirius"
 local GAME    = "The Button"
@@ -856,8 +856,9 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════ FLOAT BUTTON (T) — v4.2 ═══════════════
--- Drag via input.Changed local (funciona em PC + mobile, sem depender de UIS.InputChanged)
+-- ═══════════════ FLOAT BUTTON (T) — v4.3 ═══════════════
+-- Drag: input.Changed local (funciona PC + mobile)
+-- Clique: UserInputService.InputEnded global (detecta End que input.Changed não captura)
 local floatBtn = Instance.new("Frame")
 floatBtn.Name = "FloatButton"
 floatBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -914,19 +915,11 @@ floatBtn.InputBegan:Connect(function(input)
     S.floatClicked = true
 
     input.Changed:Connect(function()
-        if input.UserInputState == Enum.UserInputState.End then
-            if S.floatClicked then
-                S.floatClicked = false
-                if not moved and not S.splashActive then
-                    setOpen(not S.panelOpen)
-                end
-            end
-            return
-        end
         if input.UserInputState ~= Enum.UserInputState.Change then return end
         local d = input.Position - startInput
         if not moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
             moved = true
+            S.floatClicked = false
         end
         if moved then
             local vp = S.vpSize
@@ -938,6 +931,18 @@ floatBtn.InputBegan:Connect(function(input)
             floatDot.Position = UDim2.new(0, nx + 35, 0, ny + 37)
         end
     end)
+end)
+
+-- Clique do float: InputEnded global (detecta End que input.Changed não captura)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if S.floatClicked then
+        S.floatClicked = false
+        if not S.splashActive then
+            setOpen(not S.panelOpen)
+        end
+    end
 end)
 
 -- ═══════════════ TOAST INSTANCE ═══════════════
@@ -1025,7 +1030,7 @@ end
 
 createBubbleLayer(panel, 90, { rate = 0.5, maxSize = 5, minSize = 2, transparency = 0.85 })
 
--- headerDrag com input.Changed LOCAL (funciona PC + mobile)
+-- headerDrag com input.Changed LOCAL + 3 pontinhos + clamp CORRIGIDO
 local headerDrag = Instance.new("Frame")
 headerDrag.Name = "HeaderDrag"
 headerDrag.Size = UDim2.new(1, 0, 0, HEADER_H)
@@ -1044,9 +1049,6 @@ headerDrag.InputBegan:Connect(function(input)
     local moved = false
 
     input.Changed:Connect(function()
-        if input.UserInputState == Enum.UserInputState.End then
-            return
-        end
         if input.UserInputState ~= Enum.UserInputState.Change then return end
         local d = input.Position - startInput
         if not moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
@@ -1056,8 +1058,7 @@ headerDrag.InputBegan:Connect(function(input)
             local vp = S.vpSize
             local pw = panel.Size.X.Offset
             local ph = panel.Size.Y.Offset
-            -- CORREÇÃO: startPos.X.Offset é relativo ao centro (Scale 0.5).
-            -- NÃO adicionar Scale * vp.X ao base, senão o clamp vai pro extremo.
+            -- startPos.X.Offset é relativo ao centro (Scale 0.5)
             local nx = math.clamp(startPos.X.Offset + d.X, -vp.X / 2 + pw / 2, vp.X / 2 - pw / 2)
             local ny = math.clamp(startPos.Y.Offset + d.Y, -vp.Y / 2 + ph / 2, vp.Y / 2 - ph / 2)
             panel.Position = UDim2.new(0.5, nx, 0.5, ny)
@@ -1065,7 +1066,7 @@ headerDrag.InputBegan:Connect(function(input)
     end)
 end)
 
--- 3 pontinhos visuais no centro do header (handle)
+-- 3 pontinhos visuais no centro do header
 for i = 0, 2 do
     local grip = Instance.new("Frame")
     grip.Size = UDim2.new(0, 3, 0, 3)
@@ -2153,7 +2154,7 @@ end)
 
 -- ════════════════════════════════════════════════════════════════
 --  FLY MODULE · backend original (FLY GUI V3 by XNEO)
---  + UI padronizada TOXIC (v4.2 — input.Changed local em todos os drags)
+--  + UI padronizada TOXIC (v4.3)
 -- ════════════════════════════════════════════════════════════════
 
 speeds = 1
@@ -2423,7 +2424,6 @@ local function buildFlyPanel()
 
     createBubbleLayer(f, 90, { rate = 0.55, maxSize = 4, minSize = 2, transparency = 0.85 })
 
-    -- headerDrag com input.Changed LOCAL (mesmo padrão do menu principal)
     local headerDrag = Instance.new("Frame")
     headerDrag.Name = "FlyHeaderDrag"
     headerDrag.Size = UDim2.new(1, 0, 0, 34)
@@ -2442,9 +2442,6 @@ local function buildFlyPanel()
         local moved = false
 
         input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                return
-            end
             if input.UserInputState ~= Enum.UserInputState.Change then return end
             local d = input.Position - startInput
             if not moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
@@ -2756,7 +2753,6 @@ local function buildFlyPanel()
     stroke(mini, T.accentDk, 1, 0.4)
     gradient(mini, T.panelHi, T.panel, 90)
 
-    -- drag da pílula via input.Changed LOCAL
     mini.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.MouseButton1
         and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -2765,9 +2761,6 @@ local function buildFlyPanel()
         local moved = false
 
         input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                return
-            end
             if input.UserInputState ~= Enum.UserInputState.Change then return end
             local d = input.Position - startInput
             if not moved and (math.abs(d.X) > 4 or math.abs(d.Y) > 4) then
