@@ -1,10 +1,10 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.1 — Versão final consolidada
+-- MOON HUB v2.2 — Padronização e harmonia final
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
--- Backend 3: Fling (Infinite Yield) — bloco original
--- Backend 4: TP para jogador — exclusivo
+-- Backend 3: Fling — intocado (será refeito com bloco original)
+-- Backend 4: TP para jogador — exclusivo e padronizado
 -- ==========================================================
 
 local SPLASH_MUSIC_ID = "rbxassetid://73141977755863"
@@ -97,6 +97,7 @@ local function makeResponsive(root, baseW, baseH)
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(update) end
 end
 
+-- Lua crescente: círculo pulsa, recorte fica sempre opaco em cima
 local function buildMoonIcon(parent, size, color, pulsing)
     local holder = mk("Frame", {
         Size = UDim2.fromOffset(size, size),
@@ -113,25 +114,27 @@ local function buildMoonIcon(parent, size, color, pulsing)
         Parent = holder,
     })
     corner(main, size)
+    main.ZIndex = 1
+
     local cut = mk("Frame", {
         Size = UDim2.fromScale(0.86, 0.86),
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.72, 0.36),
         BackgroundColor3 = T.Bg,
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Parent = holder,
     })
     corner(cut, size)
+    cut.ZIndex = 2
 
     if pulsing then
         task.spawn(function()
             while holder.Parent do
                 TweenService:Create(main, TPulse, { BackgroundTransparency = 0.45 }):Play()
-                TweenService:Create(cut, TPulse, { BackgroundTransparency = 0.45 }):Play()
                 task.wait(1.2)
                 if not holder.Parent then break end
                 TweenService:Create(main, TPulse, { BackgroundTransparency = 0 }):Play()
-                TweenService:Create(cut, TPulse, { BackgroundTransparency = 0 }):Play()
                 task.wait(1.2)
             end
         end)
@@ -672,7 +675,7 @@ local function runBackend2()
     }
 end
 
--- [8] Backend 3 — Fling (IY) original, sem enxertos
+-- [8] Backend 3 — Fling (intocado, será refeito com bloco original do IY)
 local function runBackend3()
     local flinging = false
     local flingDiedConn = nil
@@ -808,7 +811,7 @@ local function runBackend4()
     }
 end
 
--- [10] Splash (780×500) — tempo estendido para a música
+-- [10] Splash — tempo de volta ao que funcionava com a música (~3.2s)
 local function runSplash(onDone)
     local gui = mk("ScreenGui", {
         Name = "MOON_Splash", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -906,7 +909,7 @@ local function runSplash(onDone)
                 { Size = UDim2.fromScale(i / #steps, 1) }):Play()
             task.wait(step[2])
         end
-        task.wait(0.50)
+        task.wait(0.20)
 
         if music then
             TweenService:Create(music, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Volume = 0 }):Play()
@@ -926,7 +929,7 @@ local function runSplash(onDone)
     end)
 end
 
--- [11] UI Principal — MOON HUB v2.1
+-- [11] UI Principal — MOON HUB v2.2
 local function buildMain()
     local gui = mk("ScreenGui", {
         Name = "MOON_HUB", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -1039,7 +1042,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.1",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.2",
         Font = T.Mono, TextSize = 9, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1399,7 +1402,7 @@ local function buildMain()
     corner(tpOpenBtn, 7); stroke(tpOpenBtn, T.Border, 1)
 
     local tpReturnBtn = mk("TextButton", {
-        Size = UDim2.new(1, -4, 0, 38), BackgroundColor3 = T.Surface,
+        Size = UDim2.new(1, -4, 0, 40), BackgroundColor3 = T.Surface,
         LayoutOrder = 13, Text = "Voltar para posição original",
         Font = T.UI, TextSize = 13, TextColor3 = T.Text,
         AutoButtonColor = false, Parent = pageMov,
@@ -1410,10 +1413,15 @@ local function buildMain()
     end)
 
     local tpList = mk("ScrollingFrame", {
-        Size = UDim2.new(1, -4, 0, 240), BackgroundTransparency = 1,
+        Size = UDim2.new(1, -4, 0, 232), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 2,
         ScrollBarImageColor3 = T.Border, CanvasSize = UDim2.new(0, 0, 0, 0),
-        ScrollingEnabled = true, Parent = tpPanelContainer,
+        ScrollingEnabled = true, ClipsDescendants = true, Parent = tpPanelContainer,
+    })
+    mk("UIPadding", {
+        PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+        PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+        Parent = tpList,
     })
     mk("UIListLayout", {
         Padding = UDim.new(0, 8),
@@ -1438,7 +1446,7 @@ local function buildMain()
                 local row = tpRows[player.Name]
                 if not row then
                     row = mk("Frame", {
-                        Size = UDim2.new(1, -2, 0, 50),
+                        Size = UDim2.new(1, -20, 0, 50),
                         BackgroundColor3 = T.Surface, BorderSizePixel = 0,
                         LayoutOrder = order, Parent = tpList,
                     })
@@ -1491,22 +1499,33 @@ local function buildMain()
             end
         end
 
-        tpList.CanvasSize = UDim2.new(0, 0, 0, math.max(0, order * 58))
+        tpList.CanvasSize = UDim2.new(0, 0, 0, order * 58 + 16)
     end
 
     tpOpenBtn.MouseButton1Click:Connect(function()
         tpPanelOpen = not tpPanelOpen
         if tpPanelOpen then
-            tpPanelContainer.Size = UDim2.new(1, -4, 0, 248)
             refreshTPList()
             tpOpenBtn.Text = "Fechar Teleporte"
         else
-            tpPanelContainer.Size = UDim2.new(1, -4, 0, 0)
             tpOpenBtn.Text = "Abrir Teleporte"
         end
         TweenService:Create(tpPanelContainer, TSmooth, {
-            Size = tpPanelOpen and UDim2.new(1, -4, 0, 248) or UDim2.new(1, -4, 0, 0),
+            Size = tpPanelOpen and UDim2.new(1, -4, 0, 240) or UDim2.new(1, -4, 0, 0),
         }):Play()
+    end)
+
+    Players.PlayerAdded:Connect(function()
+        if tpPanelOpen then refreshTPList() end
+    end)
+    Players.PlayerRemoving:Connect(function()
+        if tpPanelOpen then refreshTPList() end
+    end)
+    task.spawn(function()
+        while gui.Parent do
+            task.wait(1.5)
+            if tpPanelOpen then refreshTPList() end
+        end
     end)
 
     -- ===== ABA ITENS =====
@@ -1556,20 +1575,6 @@ local function buildMain()
     makeButton(pageMapa, "Safe Zone", "vai para zona segura e retorna", function()
         if b1.safeZone then b1.safeZone() end
     end, 3)
-
-    -- ===== Atualização incremental do TP =====
-    Players.PlayerAdded:Connect(function()
-        if tpPanelOpen then refreshTPList() end
-    end)
-    Players.PlayerRemoving:Connect(function()
-        if tpPanelOpen then refreshTPList() end
-    end)
-    task.spawn(function()
-        while gui.Parent do
-            task.wait(1.5)
-            if tpPanelOpen then refreshTPList() end
-        end
-    end)
 
     -- Footer
     local footer = mk("Frame", {
