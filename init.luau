@@ -1,10 +1,10 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v1.10 — Base v1.9 + polimento fino
--- Backend 1: The Button — 100% preservado
--- Backend 2: FLY GUI V3 — 100% preservado
--- Backend 3: Fling (IY) — bloco original sem enxertos
--- Backend 4: TP para jogador — exclusivo e padronizado
+-- MOON HUB v2.1 — Versão final consolidada
+-- Backend 1: The Button (baconhackoff) — 100% preservado
+-- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
+-- Backend 3: Fling (Infinite Yield) — bloco original
+-- Backend 4: TP para jogador — exclusivo
 -- ==========================================================
 
 local SPLASH_MUSIC_ID = "rbxassetid://73141977755863"
@@ -66,7 +66,7 @@ local T = {
 local TFast   = TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TSmooth = TweenInfo.new(0.24, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 local TSlide  = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local TPulse  = TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local TPulse  = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local BASE_W, BASE_H = 780, 500
 
@@ -97,7 +97,6 @@ local function makeResponsive(root, baseW, baseH)
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(update) end
 end
 
--- Lua geométrica com pulso real (escala + opacidade)
 local function buildMoonIcon(parent, size, color, pulsing)
     local holder = mk("Frame", {
         Size = UDim2.fromOffset(size, size),
@@ -125,18 +124,15 @@ local function buildMoonIcon(parent, size, color, pulsing)
     corner(cut, size)
 
     if pulsing then
-        local scale = mk("UIScale", { Scale = 1, Parent = holder })
         task.spawn(function()
             while holder.Parent do
-                TweenService:Create(scale, TPulse, { Scale = 1.12 }):Play()
-                TweenService:Create(main, TPulse, { BackgroundTransparency = 0.28 }):Play()
-                TweenService:Create(cut, TPulse, { BackgroundTransparency = 0.28 }):Play()
-                task.wait(1.3)
+                TweenService:Create(main, TPulse, { BackgroundTransparency = 0.45 }):Play()
+                TweenService:Create(cut, TPulse, { BackgroundTransparency = 0.45 }):Play()
+                task.wait(1.2)
                 if not holder.Parent then break end
-                TweenService:Create(scale, TPulse, { Scale = 1 }):Play()
                 TweenService:Create(main, TPulse, { BackgroundTransparency = 0 }):Play()
                 TweenService:Create(cut, TPulse, { BackgroundTransparency = 0 }):Play()
-                task.wait(1.3)
+                task.wait(1.2)
             end
         end)
     end
@@ -676,7 +672,7 @@ local function runBackend2()
     }
 end
 
--- [8] Backend 3 — Fling (IY) fiel ao original
+-- [8] Backend 3 — Fling (IY) original, sem enxertos
 local function runBackend3()
     local flinging = false
     local flingDiedConn = nil
@@ -724,6 +720,9 @@ local function runBackend3()
         task.wait(0.1)
         local root = getRoot(char)
         if not root then return end
+
+        local existing = root:FindFirstChild("MOON_Fling")
+        if existing then existing:Destroy() end
 
         local bambam = Instance.new("BodyAngularVelocity")
         bambam.Name = "MOON_Fling"
@@ -809,7 +808,7 @@ local function runBackend4()
     }
 end
 
--- [10] Splash (780×500) — mais curta e direta
+-- [10] Splash (780×500) — tempo estendido para a música
 local function runSplash(onDone)
     local gui = mk("ScreenGui", {
         Name = "MOON_Splash", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -894,10 +893,10 @@ local function runSplash(onDone)
 
     task.spawn(function()
         local steps = {
-            { "Iniciando...", 0.45 },
-            { "Preparando...", 0.50 },
-            { "Verificando...", 0.50 },
-            { "Pronto", 0.40 },
+            { "Iniciando...", 0.70 },
+            { "Preparando...", 0.80 },
+            { "Verificando...", 0.80 },
+            { "Pronto", 0.70 },
         }
         local lines = {}
         for i, step in ipairs(steps) do
@@ -907,10 +906,10 @@ local function runSplash(onDone)
                 { Size = UDim2.fromScale(i / #steps, 1) }):Play()
             task.wait(step[2])
         end
-        task.wait(0.30)
+        task.wait(0.50)
 
         if music then
-            TweenService:Create(music, TweenInfo.new(0.45, Enum.EasingStyle.Sine), { Volume = 0 }):Play()
+            TweenService:Create(music, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Volume = 0 }):Play()
         end
         TweenService:Create(bg, TSmooth, { BackgroundTransparency = 1 }):Play()
         for _, d in ipairs(box:GetDescendants()) do
@@ -920,14 +919,14 @@ local function runSplash(onDone)
                 TweenService:Create(d, TSmooth, { BackgroundTransparency = 1 }):Play()
             end
         end
-        task.wait(0.40)
+        task.wait(0.45)
         if music then pcall(function() music:Stop() end) end
         gui:Destroy()
         if onDone then onDone() end
     end)
 end
 
--- [11] UI Principal — MOON HUB v1.10
+-- [11] UI Principal — MOON HUB v2.1
 local function buildMain()
     local gui = mk("ScreenGui", {
         Name = "MOON_HUB", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -1000,7 +999,7 @@ local function buildMain()
         }):Play()
     end)
 
-    -- Topbar (42)
+    -- Topbar
     local top = mk("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = window })
     local dragging, dragStart, startPos, dragInput
     top.InputBegan:Connect(function(input)
@@ -1040,7 +1039,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v1.10",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.1",
         Font = T.Mono, TextSize = 9, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1089,7 +1088,7 @@ local function buildMain()
     mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, 0),
         BackgroundColor3 = T.Border, BorderSizePixel = 0, Parent = top })
 
-    -- Sidebar
+    -- Sidebar (5 abas)
     local side = mk("Frame", {
         Size = UDim2.new(0, 140, 1, -70), Position = UDim2.new(0, 0, 0, 42),
         BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = window,
@@ -1137,7 +1136,6 @@ local function buildMain()
     local pageVisual = makePage("Visual")
     local pagePerso  = makePage("Personagem")
     local pageMapa   = makePage("Mapa")
-    local pageTP     = makePage("TP")
 
     local activeTab = "Movimento"
     local tabButtons = {}
@@ -1147,7 +1145,6 @@ local function buildMain()
         { id = "Visual",     label = "Visual" },
         { id = "Personagem", label = "Personagem" },
         { id = "Mapa",       label = "Mapa" },
-        { id = "TP",         label = "TP" },
     }
 
     local function setTab(tab, idx)
@@ -1287,7 +1284,7 @@ local function buildMain()
     })
     mk("TextLabel", {
         Size = UDim2.new(1, -88, 0, 14), Position = UDim2.new(0, 16, 0, 32),
-        BackgroundTransparency = 1, Text = "modo de voo com aceleração (R6 e R15)", Font = T.Mono, TextSize = 11,
+        BackgroundTransparency = 1, Text = "voa pelo mapa usando o controle de movimento", Font = T.Mono, TextSize = 11,
         TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = flyRow,
     })
     local flySwitch = mk("TextButton", {
@@ -1348,7 +1345,7 @@ local function buildMain()
     corner(spdRow, 7); stroke(spdRow, T.Border, 1)
     mk("TextLabel", {
         Size = UDim2.new(0, 140, 1, 0), Position = UDim2.new(0, 16, 0, 0),
-        BackgroundTransparency = 1, Text = "Velocidade", Font = T.UI, TextSize = 13,
+        BackgroundTransparency = 1, Text = "Fly Speed", Font = T.UI, TextSize = 13,
         TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = spdRow,
     })
     local minusBtn = mk("TextButton", {
@@ -1385,6 +1382,133 @@ local function buildMain()
         State.Fling = v; if b3.setFling then b3.setFling(v) end
     end, 9)
 
+    -- ===== SEÇÃO TELEPORTE DENTRO DE MOVIMENTO =====
+    addSection(pageMov, "TELEPORTE", 10)
+
+    local tpPanelOpen = false
+    local tpPanelContainer = mk("Frame", {
+        Size = UDim2.new(1, -4, 0, 0), BackgroundTransparency = 1,
+        LayoutOrder = 11, ClipsDescendants = true, Parent = pageMov,
+    })
+
+    local tpOpenBtn = mk("TextButton", {
+        Size = UDim2.new(1, -4, 0, 40), BackgroundColor3 = T.Surface,
+        LayoutOrder = 12, Text = "Abrir Teleporte", Font = T.UI, TextSize = 13,
+        TextColor3 = T.Text, AutoButtonColor = false, Parent = pageMov,
+    })
+    corner(tpOpenBtn, 7); stroke(tpOpenBtn, T.Border, 1)
+
+    local tpReturnBtn = mk("TextButton", {
+        Size = UDim2.new(1, -4, 0, 38), BackgroundColor3 = T.Surface,
+        LayoutOrder = 13, Text = "Voltar para posição original",
+        Font = T.UI, TextSize = 13, TextColor3 = T.Text,
+        AutoButtonColor = false, Parent = pageMov,
+    })
+    corner(tpReturnBtn, 7); stroke(tpReturnBtn, T.Border, 1)
+    tpReturnBtn.MouseButton1Click:Connect(function()
+        if b4.returnToStart then pcall(b4.returnToStart) end
+    end)
+
+    local tpList = mk("ScrollingFrame", {
+        Size = UDim2.new(1, -4, 0, 240), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 2,
+        ScrollBarImageColor3 = T.Border, CanvasSize = UDim2.new(0, 0, 0, 0),
+        ScrollingEnabled = true, Parent = tpPanelContainer,
+    })
+    mk("UIListLayout", {
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = tpList,
+    })
+
+    local tpRows = {}
+    local function refreshTPList()
+        for name, row in pairs(tpRows) do
+            local p = Players:FindFirstChild(name)
+            if not p or p == LocalPlayer then
+                row:Destroy()
+                tpRows[name] = nil
+            end
+        end
+
+        local order = 0
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                order += 1
+                local row = tpRows[player.Name]
+                if not row then
+                    row = mk("Frame", {
+                        Size = UDim2.new(1, -2, 0, 50),
+                        BackgroundColor3 = T.Surface, BorderSizePixel = 0,
+                        LayoutOrder = order, Parent = tpList,
+                    })
+                    corner(row, 7); stroke(row, T.Border, 1)
+                    mk("TextLabel", {
+                        Size = UDim2.new(1, -100, 0, 18), Position = UDim2.new(0, 14, 0, 8),
+                        BackgroundTransparency = 1, Text = player.Name,
+                        Font = T.UI, TextSize = 13, TextColor3 = T.Text,
+                        TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
+                    })
+                    mk("TextLabel", {
+                        Size = UDim2.new(1, -100, 0, 14), Position = UDim2.new(0, 14, 0, 28),
+                        BackgroundTransparency = 1, Text = "vida: --",
+                        Font = T.Mono, TextSize = 10,
+                        TextColor3 = T.Muted,
+                        TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
+                    })
+                    local btn = mk("TextButton", {
+                        Size = UDim2.fromOffset(64, 26), Position = UDim2.new(1, -74, 0.5, -13),
+                        BackgroundColor3 = T.Accent,
+                        Text = "Ir", Font = T.Mono, TextSize = 11,
+                        TextColor3 = T.Bg, AutoButtonColor = false, Parent = row,
+                    })
+                    corner(btn, 5)
+                    btn.MouseButton1Click:Connect(function()
+                        local target = Players:FindFirstChild(player.Name)
+                        if target and b4.tpTo then pcall(b4.tpTo, target) end
+                    end)
+                    tpRows[player.Name] = row
+                else
+                    row.LayoutOrder = order
+                end
+
+                local char = player.Character
+                local hum = char and char:FindFirstChildWhichIsA("Humanoid")
+                local alive = hum and hum.Health > 0
+                local labels = {}
+                for _, ch in ipairs(row:GetChildren()) do
+                    if ch:IsA("TextLabel") then table.insert(labels, ch) end
+                end
+                if labels[2] then
+                    labels[2].Text = alive and ("vida: " .. math.floor(hum.Health)) or "morto"
+                    labels[2].TextColor3 = alive and T.Muted or T.Err
+                end
+                local btn = row:FindFirstChildWhichIsA("TextButton")
+                if btn then
+                    btn.BackgroundColor3 = alive and T.Accent or T.Border
+                    btn.TextColor3 = alive and T.Bg or T.Muted
+                end
+            end
+        end
+
+        tpList.CanvasSize = UDim2.new(0, 0, 0, math.max(0, order * 58))
+    end
+
+    tpOpenBtn.MouseButton1Click:Connect(function()
+        tpPanelOpen = not tpPanelOpen
+        if tpPanelOpen then
+            tpPanelContainer.Size = UDim2.new(1, -4, 0, 248)
+            refreshTPList()
+            tpOpenBtn.Text = "Fechar Teleporte"
+        else
+            tpPanelContainer.Size = UDim2.new(1, -4, 0, 0)
+            tpOpenBtn.Text = "Abrir Teleporte"
+        end
+        TweenService:Create(tpPanelContainer, TSmooth, {
+            Size = tpPanelOpen and UDim2.new(1, -4, 0, 248) or UDim2.new(1, -4, 0, 0),
+        }):Play()
+    end)
+
     -- ===== ABA ITENS =====
     addSection(pageItens, "COLETA", 1)
     makeToggle(pageItens, "Item Aura", "pega itens próximos automaticamente", function() return State.ItemAura end, function(v)
@@ -1393,7 +1517,7 @@ local function buildMain()
     makeToggle(pageItens, "Instant Item", "coleta em ciclo contínuo", function() return State.InstantItem end, function(v)
         State.InstantItem = v; if b1.setInstantItem then b1.setInstantItem(v) end
     end, 3)
-    makeButton(pageItens, "Coletar Tudo", "teleporta até cada item e coleta", function()
+    makeButton(pageItens, "Collect All", "teleporta até cada item e coleta", function()
         if b1.collectAll then b1.collectAll() end
     end, 4)
 
@@ -1405,7 +1529,7 @@ local function buildMain()
     makeToggle(pageVisual, "Player ESP", "mostra nome e vida dos jogadores", function() return State.PlayerESP end, function(v)
         State.PlayerESP = v; if b1.setPlayerESP then b1.setPlayerESP(v) end
     end, 3)
-    makeButton(pageVisual, "Mostrar Minas", "revela as minas do campo", function()
+    makeButton(pageVisual, "Show Landmines", "revela as minas do campo", function()
         if b1.visibleLandmines then b1.visibleLandmines() end
     end, 4)
 
@@ -1433,92 +1557,17 @@ local function buildMain()
         if b1.safeZone then b1.safeZone() end
     end, 3)
 
-    -- ===== ABA TP =====
-    addSection(pageTP, "TP PARA JOGADOR", 1)
-
-    local tpReturnBtn = mk("TextButton", {
-        Size = UDim2.new(1, -4, 0, 38), BackgroundColor3 = T.Surface,
-        LayoutOrder = 2, Text = "Voltar para posição original",
-        Font = T.UI, TextSize = 13, TextColor3 = T.Text,
-        AutoButtonColor = false, Parent = pageTP,
-    })
-    corner(tpReturnBtn, 7); stroke(tpReturnBtn, T.Border, 1)
-    tpReturnBtn.MouseButton1Click:Connect(function()
-        if b4.returnToStart then pcall(b4.returnToStart) end
+    -- ===== Atualização incremental do TP =====
+    Players.PlayerAdded:Connect(function()
+        if tpPanelOpen then refreshTPList() end
     end)
-
-    local tpList = mk("ScrollingFrame", {
-        Size = UDim2.new(1, -4, 0, 260), BackgroundTransparency = 1,
-        BorderSizePixel = 0, ScrollBarThickness = 2,
-        ScrollBarImageColor3 = T.Border, CanvasSize = UDim2.new(),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        LayoutOrder = 3, Parent = pageTP,
-    })
-    mk("UIListLayout", {
-        Padding = UDim.new(0, 8),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Parent = tpList,
-    })
-
-    local function refreshTPList()
-        for _, child in ipairs(tpList:GetChildren()) do
-            if child:IsA("Frame") then child:Destroy() end
-        end
-        local order = 0
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer then
-                order += 1
-                local char = player.Character
-                local hum = char and char:FindFirstChildWhichIsA("Humanoid")
-                local alive = hum and hum.Health > 0
-
-                local row = mk("Frame", {
-                    Size = UDim2.new(1, -2, 0, 44),
-                    BackgroundColor3 = T.Surface, BorderSizePixel = 0,
-                    LayoutOrder = order, Parent = tpList,
-                })
-                corner(row, 6); stroke(row, T.Border, 1)
-
-                mk("TextLabel", {
-                    Size = UDim2.new(1, -100, 0, 18), Position = UDim2.new(0, 12, 0, 6),
-                    BackgroundTransparency = 1, Text = player.Name,
-                    Font = T.UI, TextSize = 13, TextColor3 = T.Text,
-                    TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
-                })
-                mk("TextLabel", {
-                    Size = UDim2.new(1, -100, 0, 14), Position = UDim2.new(0, 12, 0, 24),
-                    BackgroundTransparency = 1,
-                    Text = alive and ("vida: " .. math.floor(hum.Health)) or "morto",
-                    Font = T.Mono, TextSize = 10,
-                    TextColor3 = alive and T.Muted or T.Err,
-                    TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
-                })
-
-                local btn = mk("TextButton", {
-                    Size = UDim2.fromOffset(64, 26), Position = UDim2.new(1, -74, 0.5, -13),
-                    BackgroundColor3 = alive and T.Accent or T.Border,
-                    Text = "Ir", Font = T.Mono, TextSize = 11,
-                    TextColor3 = alive and T.Bg or T.Muted,
-                    AutoButtonColor = false, Parent = row,
-                })
-                corner(btn, 5)
-                btn.MouseButton1Click:Connect(function()
-                    if not alive then return end
-                    if b4.tpTo then pcall(b4.tpTo, player) end
-                end)
-            end
-        end
-    end
-
-    refreshTPList()
-    Players.PlayerAdded:Connect(refreshTPList)
-    Players.PlayerRemoving:Connect(refreshTPList)
+    Players.PlayerRemoving:Connect(function()
+        if tpPanelOpen then refreshTPList() end
+    end)
     task.spawn(function()
         while gui.Parent do
-            task.wait(1.2)
-            if pages["TP"] and pages["TP"].Visible then
-                refreshTPList()
-            end
+            task.wait(1.5)
+            if tpPanelOpen then refreshTPList() end
         end
     end)
 
@@ -1533,16 +1582,13 @@ local function buildMain()
         BackgroundColor3 = T.Ok, BorderSizePixel = 0, Parent = footer,
     })
     corner(dot, 3)
-    local dotScale = mk("UIScale", { Scale = 1, Parent = dot })
     task.spawn(function()
         while dot.Parent do
-            TweenService:Create(dotScale, TPulse, { Scale = 1.5 }):Play()
-            TweenService:Create(dot, TPulse, { BackgroundTransparency = 0.5 }):Play()
-            task.wait(1.3)
+            TweenService:Create(dot, TPulse, { BackgroundTransparency = 0.6 }):Play()
+            task.wait(1.2)
             if not dot.Parent then break end
-            TweenService:Create(dotScale, TPulse, { Scale = 1 }):Play()
             TweenService:Create(dot, TPulse, { BackgroundTransparency = 0 }):Play()
-            task.wait(1.3)
+            task.wait(1.2)
         end
     end)
 
