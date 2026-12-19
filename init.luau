@@ -1,10 +1,10 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.5 — Correções de UI e TP
+-- MOON HUB v2.6 — Correção real do drag e do scroll do TP
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
 -- Backend 3: Fling — intocado
--- Backend 4: TP para jogador — exclusivo e padronizado
+-- Backend 4: TP para jogador — exclusivo
 -- ==========================================================
 
 local SPLASH_MUSIC_ID = "rbxassetid://73141977755863"
@@ -25,7 +25,9 @@ local Lighting         = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
 local plr = LocalPlayer
 
--- [1] Ambiente seguro
+-- ==========================================================
+-- AMBIENTE SEGURO
+-- ==========================================================
 local function safeParent()
     if type(gethui) == "function" then
         local ok, h = pcall(gethui)
@@ -46,7 +48,9 @@ local function protectGui(gui)
     end
 end
 
--- [2] Tema MOON
+-- ==========================================================
+-- TEMA MOON
+-- ==========================================================
 local T = {
     Bg        = Color3.fromRGB(11, 11, 15),
     Surface   = Color3.fromRGB(19, 19, 25),
@@ -71,7 +75,9 @@ local TPulse  = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.I
 local BASE_W, BASE_H = 780, 500
 local MIN_H = 44
 
--- [3] Helpers
+-- ==========================================================
+-- HELPERS
+-- ==========================================================
 local function mk(class, props, kids)
     local i = Instance.new(class)
     for k, v in pairs(props) do
@@ -86,11 +92,16 @@ local function stroke(p, c, t, tr)
     mk("UIStroke", { Color = c, Thickness = t or 1, Transparency = tr or 0, Parent = p })
 end
 
-local function makeResponsive(root, baseW, baseH)
+local function getViewport(): Vector2
+    local cam = workspace.CurrentCamera
+    return (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+end
+
+local function applyResponsive(root)
     local cam = workspace.CurrentCamera
     local function update()
         local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-        local s = math.clamp(math.min(vp.X / (baseW * 1.40), vp.Y / (baseH * 1.40)), 0.64, 1)
+        local s = math.clamp(math.min(vp.X / (BASE_W * 1.40), vp.Y / (BASE_H * 1.40)), 0.64, 1)
         local sc = root:FindFirstChildOfClass("UIScale") or mk("UIScale", { Parent = root })
         sc.Scale = s
     end
@@ -98,16 +109,19 @@ local function makeResponsive(root, baseW, baseH)
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(update) end
 end
 
-local function clampToViewport(pos: UDim2, absSize: Vector2, vp: Vector2, margin: number)
+-- Clamp em pixels absolutos (canto superior esquerdo = 0,0)
+local function clampOffset(x: number, y: number, w: number, h: number, vp: Vector2, margin: number): Vector2
     margin = margin or 8
-    local x = pos.X.Offset
-    local y = pos.Y.Offset
     local minX, minY = margin, margin
-    local maxX = math.max(minX, vp.X - absSize.X - margin)
-    local maxY = math.max(minY, vp.Y - absSize.Y - margin)
-    x = math.clamp(x, minX, maxX)
-    y = math.clamp(y, minY, maxY)
-    return UDim2.new(0, x, 0, y)
+    local maxX = math.max(minX, vp.X - w - margin)
+    local maxY = math.max(minY, vp.Y - h - margin)
+    return Vector2.new(math.clamp(x, minX, maxX), math.clamp(y, minY, maxY))
+end
+
+local function currentTopLeft(win: Frame): Vector2
+    local ap = win.AbsolutePosition
+    local sz = win.AbsoluteSize
+    return Vector2.new(ap.X + sz.X * win.AnchorPoint.X, ap.Y + sz.Y * win.AnchorPoint.Y)
 end
 
 local function tweenCanvas(scrollFrame: ScrollingFrame, targetY: number, duration: number)
@@ -171,7 +185,9 @@ local function buildMoonIcon(parent, size, color, pulsing)
     return holder
 end
 
--- [4] Métricas
+-- ==========================================================
+-- MÉTRICAS
+-- ==========================================================
 local fpsCounter, fpsValue = 0, 60
 local function getMemoryMB()
     local ok, res = pcall(function()
@@ -191,7 +207,9 @@ local function getPing()
     return -1
 end
 
--- [5] Estado compartilhado
+-- ==========================================================
+-- ESTADO COMPARTILHADO
+-- ==========================================================
 local State = {
     SpeedBoost = false, Noclip = false, RmvFallDamage = false,
     ItemAura = false, InstantItem = false, ItemESP = false,
@@ -200,7 +218,9 @@ local State = {
     Fling = false,
 }
 
--- [6] Backend 1 — The Button (intocado)
+-- ==========================================================
+-- BACKEND 1 — The Button (intocado)
+-- ==========================================================
 local Options = {
     SpeedBoost = { Value = false }, Noclip = { Value = false },
     RmvFallDamage = { Value = false }, ItemAura = { Value = false },
@@ -553,7 +573,9 @@ local function runBackend1()
     }
 end
 
--- [7] Backend 2 — FLY GUI V3 (intocado)
+-- ==========================================================
+-- BACKEND 2 — FLY GUI V3 (intocado)
+-- ==========================================================
 local function runBackend2()
     local speaker = LocalPlayer
     local speeds = 1
@@ -704,7 +726,9 @@ local function runBackend2()
     }
 end
 
--- [8] Backend 3 — Fling (intocado)
+-- ==========================================================
+-- BACKEND 3 — Fling (intocado)
+-- ==========================================================
 local function runBackend3()
     local flinging = false
     local flingDiedConn = nil
@@ -803,7 +827,9 @@ local function runBackend3()
     }
 end
 
--- [9] Backend 4 — TP para jogador (exclusivo)
+-- ==========================================================
+-- BACKEND 4 — TP para jogador (exclusivo)
+-- ==========================================================
 local function runBackend4()
     local savedCFrame = nil
 
@@ -840,7 +866,9 @@ local function runBackend4()
     }
 end
 
--- [10] Splash 2.8s
+-- ==========================================================
+-- SPLASH 2.8s
+-- ==========================================================
 local function runSplash(onDone)
     local gui = mk("ScreenGui", {
         Name = "MOON_Splash", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -867,7 +895,7 @@ local function runSplash(onDone)
         BackgroundTransparency = 1,
         Parent = gui,
     })
-    makeResponsive(holder, BASE_W, BASE_H)
+    applyResponsive(holder)
 
     local bg = mk("Frame", {
         Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Bg, BorderSizePixel = 0,
@@ -958,7 +986,9 @@ local function runSplash(onDone)
     end)
 end
 
--- [11] UI Principal — MOON HUB v2.5
+-- ==========================================================
+-- UI PRINCIPAL — MOON HUB v2.6
+-- ==========================================================
 local function buildMain()
     local gui = mk("ScreenGui", {
         Name = "MOON_HUB", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -969,48 +999,56 @@ local function buildMain()
     -- FAB
     local fab = mk("TextButton", {
         Name = "MOON_FAB", Size = UDim2.fromOffset(48, 48),
-        Position = UDim2.new(0, 18, 0, 88),
+        Position = UDim2.fromOffset(18, 88),
+        AnchorPoint = Vector2.new(0, 0),
         BackgroundColor3 = T.Surface, BackgroundTransparency = 0.12,
         Text = "", AutoButtonColor = false, Parent = gui,
     })
     corner(fab, 24); stroke(fab, T.Moon, 1, 0.2)
     buildMoonIcon(fab, 20, T.Moon, true)
 
-    local fabDragging, fabStart, fabPos, fabInput
+    local fabDragging = false
+    local fabStartCursor = Vector2.zero
+    local fabStartTopLeft = Vector2.zero
     fab.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            fabDragging = true; fabStart = input.Position; fabPos = fab.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then fabDragging = false end
-            end)
+            fabDragging = true
+            fabStartCursor = Vector2.new(input.Position.X, input.Position.Y)
+            fabStartTopLeft = Vector2.new(fab.AbsolutePosition.X, fab.AbsolutePosition.Y)
         end
     end)
-    fab.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            fabInput = input
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            fabDragging = false
         end
     end)
     UserInputService.InputChanged:Connect(function(input)
-        if fabDragging and input == fabInput then
-            local d = input.Position - fabStart
-            local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-            fab.Position = clampToViewport(
-                UDim2.new(fabPos.X.Scale, fabPos.X.Offset + d.X, fabPos.Y.Scale, fabPos.Y.Offset + d.Y),
-                Vector2.new(48, 48), vp, 8
-            )
+        if fabDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local cur = Vector2.new(input.Position.X, input.Position.Y)
+            local d = cur - fabStartCursor
+            local vp = getViewport()
+            local p = clampOffset(fabStartTopLeft.X + d.X, fabStartTopLeft.Y + d.Y, 48, 48, vp, 8)
+            fab.Position = UDim2.fromOffset(p.X, p.Y)
         end
     end)
 
-    -- Janela
+    -- Janela: Position em pixels absolutos (canto superior esquerdo)
     local window = mk("Frame", {
         Size = UDim2.fromOffset(BASE_W, BASE_H),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0, 0),
+        Position = UDim2.fromOffset(0, 0),
         BackgroundColor3 = T.Bg, BorderSizePixel = 0,
         ClipsDescendants = true, Parent = gui,
     })
     corner(window, 10); stroke(window, T.Border, 1)
-    makeResponsive(window, BASE_W, BASE_H)
+    applyResponsive(window)
+
+    -- Centralizada em pixels absolutos
+    task.defer(function()
+        local vp = getViewport()
+        local center = clampOffset((vp.X - BASE_W) / 2, (vp.Y - BASE_H) / 2, BASE_W, BASE_H, vp, 8)
+        window.Position = UDim2.fromOffset(center.X, center.Y)
+    end)
 
     mk("Frame", {
         Size = UDim2.new(1, -20, 0, 1), Position = UDim2.new(0, 10, 0, 0),
@@ -1037,29 +1075,39 @@ local function buildMain()
 
     -- Topbar
     local top = mk("Frame", { Size = UDim2.new(1, 0, 0, MIN_H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = window })
-    local dragging, dragStart, startPos, dragInput
+
+    local dragging = false
+    local dragStartCursor = Vector2.zero
+    local dragStartTopLeft = Vector2.zero
+    local function isControlTarget(target)
+        local cur = target
+        while cur and cur ~= top do
+            if cur:IsA("TextButton") then return true end
+            cur = cur.Parent
+        end
+        return false
+    end
     top.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true; dragStart = input.Position; startPos = window.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
+            if isControlTarget(input.Target) then return end
+            dragging = true
+            dragStartCursor = Vector2.new(input.Position.X, input.Position.Y)
+            dragStartTopLeft = currentTopLeft(window)
         end
     end)
-    top.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
         end
     end)
     UserInputService.InputChanged:Connect(function(input)
-        if dragging and input == dragInput then
-            local d = input.Position - dragStart
-            local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-            local absSize = window.AbsoluteSize
-            window.Position = clampToViewport(
-                UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y),
-                absSize, vp, 8
-            )
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local cur = Vector2.new(input.Position.X, input.Position.Y)
+            local d = cur - dragStartCursor
+            local vp = getViewport()
+            local sz = window.AbsoluteSize
+            local p = clampOffset(dragStartTopLeft.X + d.X, dragStartTopLeft.Y + d.Y, sz.X, sz.Y, vp, 8)
+            window.Position = UDim2.fromOffset(p.X, p.Y)
         end
     end)
 
@@ -1080,7 +1128,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.5",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.6",
         Font = T.Mono, TextSize = 10, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1105,17 +1153,18 @@ local function buildMain()
     local minimized = false
     ctrl("−", -86, function()
         minimized = not minimized
-        local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+        local vp = getViewport()
         if minimized then
             for _, ch in ipairs(window:GetChildren()) do
                 if ch:IsA("Frame") and ch ~= top then
                     ch.Visible = false
                 end
             end
-            TweenService:Create(window, TSmooth, { Size = UDim2.fromOffset(BASE_W, MIN_H) }):Play()
-            -- clampa depois que o size atualiza
-            task.delay(0.05, function()
-                window.Position = clampToViewport(window.Position, window.AbsoluteSize, vp, 8)
+            window.Size = UDim2.fromOffset(BASE_W, MIN_H)
+            task.defer(function()
+                local sz = window.AbsoluteSize
+                local p = clampOffset(window.Position.X.Offset, window.Position.Y.Offset, sz.X, sz.Y, vp, 8)
+                window.Position = UDim2.fromOffset(p.X, p.Y)
             end)
         else
             window.Size = UDim2.fromOffset(BASE_W, BASE_H)
@@ -1124,9 +1173,10 @@ local function buildMain()
                     ch.Visible = true
                 end
             end
-            window.Position = UDim2.fromScale(0.5, 0.5)
-            task.delay(0.05, function()
-                window.Position = clampToViewport(window.Position, window.AbsoluteSize, vp, 8)
+            task.defer(function()
+                local sz = window.AbsoluteSize
+                local center = clampOffset((vp.X - sz.X) / 2, (vp.Y - sz.Y) / 2, sz.X, sz.Y, vp, 8)
+                window.Position = UDim2.fromOffset(center.X, center.Y)
             end)
         end
     end)
@@ -1139,17 +1189,19 @@ local function buildMain()
     mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, 0),
         BackgroundColor3 = T.Border, BorderSizePixel = 0, Parent = top })
 
-    -- Clamp no resize do viewport
     local cam = workspace.CurrentCamera
     if cam then
         cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
             local vp = cam.ViewportSize
-            window.Position = clampToViewport(window.Position, window.AbsoluteSize, vp, 8)
-            fab.Position = clampToViewport(fab.Position, Vector2.new(48, 48), vp, 8)
+            local wsz = window.AbsoluteSize
+            local p = clampOffset(window.Position.X.Offset, window.Position.Y.Offset, wsz.X, wsz.Y, vp, 8)
+            window.Position = UDim2.fromOffset(p.X, p.Y)
+            local fp = clampOffset(fab.AbsolutePosition.X, fab.AbsolutePosition.Y, 48, 48, vp, 8)
+            fab.Position = UDim2.fromOffset(fp.X, fp.Y)
         end)
     end
 
-    -- Sidebar (5 abas)
+    -- Sidebar
     local side = mk("Frame", {
         Size = UDim2.new(0, 148, 1, -74), Position = UDim2.new(0, 0, 0, MIN_H),
         BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = window,
@@ -1163,7 +1215,6 @@ local function buildMain()
     })
     corner(activeLine, 1)
 
-    -- Content
     local content = mk("Frame", {
         Size = UDim2.new(1, -149, 1, -75), Position = UDim2.new(0, 149, 0, MIN_H),
         BackgroundTransparency = 1, Parent = window,
@@ -1590,7 +1641,9 @@ local function buildMain()
             local h = computeTpHeight()
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
             TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
-            scrollMovToBottom()
+            task.delay(0.35, function()
+                scrollMovToBottom()
+            end)
         else
             tpOpenBtn.Text = "Abrir Teleporte"
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, 0) }):Play()
@@ -1733,7 +1786,9 @@ local function buildMain()
     return api
 end
 
--- [12] Bootstrap
+-- ==========================================================
+-- BOOTSTRAP
+-- ==========================================================
 task.spawn(function()
     pcall(runBackend1)
     pcall(runBackend2)
