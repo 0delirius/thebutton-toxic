@@ -1,6 +1,6 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.6 — Correção real do drag e do scroll do TP
+-- MOON HUB v2.7 — Drag estável + scroll suave do TP
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
 -- Backend 3: Fling — intocado
@@ -124,6 +124,11 @@ local function currentTopLeft(win: Frame): Vector2
     return Vector2.new(ap.X + sz.X * win.AnchorPoint.X, ap.Y + sz.Y * win.AnchorPoint.Y)
 end
 
+local function isInside(rectPos: Vector2, rectSize: Vector2, point: Vector2)
+    return point.X >= rectPos.X and point.X <= rectPos.X + rectSize.X
+       and point.Y >= rectPos.Y and point.Y <= rectPos.Y + rectSize.Y
+end
+
 local function tweenCanvas(scrollFrame: ScrollingFrame, targetY: number, duration: number)
     task.spawn(function()
         local start = scrollFrame.CanvasPosition
@@ -131,7 +136,7 @@ local function tweenCanvas(scrollFrame: ScrollingFrame, targetY: number, duratio
         local t0 = os.clock()
         while os.clock() - t0 < duration do
             local a = (os.clock() - t0) / duration
-            local eased = 1 - (1 - a) * (1 - a)
+            local eased = 0.5 - 0.5 * math.cos(math.pi * a) -- Sine InOut
             scrollFrame.CanvasPosition = start:Lerp(goal, eased)
             RunService.Heartbeat:Wait()
         end
@@ -987,7 +992,7 @@ local function runSplash(onDone)
 end
 
 -- ==========================================================
--- UI PRINCIPAL — MOON HUB v2.6
+-- UI PRINCIPAL — MOON HUB v2.7
 -- ==========================================================
 local function buildMain()
     local gui = mk("ScreenGui", {
@@ -1007,28 +1012,35 @@ local function buildMain()
     corner(fab, 24); stroke(fab, T.Moon, 1, 0.2)
     buildMoonIcon(fab, 20, T.Moon, true)
 
+    -- ===== DRAG DO FAB (v2.7 — corrigido) =====
     local fabDragging = false
     local fabStartCursor = Vector2.zero
     local fabStartTopLeft = Vector2.zero
-    fab.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if processed then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local pt = Vector2.new(input.Position.X, input.Position.Y)
+        local fpos = Vector2.new(fab.AbsolutePosition.X, fab.AbsolutePosition.Y)
+        local fsz  = Vector2.new(fab.AbsoluteSize.X, fab.AbsoluteSize.Y)
+        if isInside(fpos, fsz, pt) then
             fabDragging = true
-            fabStartCursor = Vector2.new(input.Position.X, input.Position.Y)
-            fabStartTopLeft = Vector2.new(fab.AbsolutePosition.X, fab.AbsolutePosition.Y)
+            fabStartCursor = pt
+            fabStartTopLeft = fpos
         end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not fabDragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local cur = Vector2.new(input.Position.X, input.Position.Y)
+        local d = cur - fabStartCursor
+        local vp = getViewport()
+        local p = clampOffset(fabStartTopLeft.X + d.X, fabStartTopLeft.Y + d.Y, 48, 48, vp, 8)
+        fab.Position = UDim2.fromOffset(p.X, p.Y)
     end)
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             fabDragging = false
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if fabDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local cur = Vector2.new(input.Position.X, input.Position.Y)
-            local d = cur - fabStartCursor
-            local vp = getViewport()
-            local p = clampOffset(fabStartTopLeft.X + d.X, fabStartTopLeft.Y + d.Y, 48, 48, vp, 8)
-            fab.Position = UDim2.fromOffset(p.X, p.Y)
         end
     end)
 
@@ -1043,10 +1055,12 @@ local function buildMain()
     corner(window, 10); stroke(window, T.Border, 1)
     applyResponsive(window)
 
-    -- Centralizada em pixels absolutos
+    -- Centralizada em pixels absolutos (espera 0.05s para medir AbsoluteSize real)
     task.defer(function()
+        task.wait(0.05)
         local vp = getViewport()
-        local center = clampOffset((vp.X - BASE_W) / 2, (vp.Y - BASE_H) / 2, BASE_W, BASE_H, vp, 8)
+        local sz = window.AbsoluteSize
+        local center = clampOffset((vp.X - sz.X) / 2, (vp.Y - sz.Y) / 2, sz.X, sz.Y, vp, 8)
         window.Position = UDim2.fromOffset(center.X, center.Y)
     end)
 
@@ -1076,38 +1090,39 @@ local function buildMain()
     -- Topbar
     local top = mk("Frame", { Size = UDim2.new(1, 0, 0, MIN_H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = window })
 
+    -- ===== DRAG DO PAINEL (v2.7 — corrigido) =====
     local dragging = false
     local dragStartCursor = Vector2.zero
     local dragStartTopLeft = Vector2.zero
-    local function isControlTarget(target)
-        local cur = target
-        while cur and cur ~= top do
-            if cur:IsA("TextButton") then return true end
-            cur = cur.Parent
+
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if processed then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local pt = Vector2.new(input.Position.X, input.Position.Y)
+        local tpos = Vector2.new(top.AbsolutePosition.X, top.AbsolutePosition.Y)
+        local tsz  = Vector2.new(top.AbsoluteSize.X, top.AbsoluteSize.Y)
+        if not isInside(tpos, tsz, pt) then return end
+        local ctrlRight = tpos.X + tsz.X
+        if pt.X > ctrlRight - 130 and pt.Y > tpos.Y + 4 and pt.Y < tpos.Y + tsz.Y - 4 then
+            return
         end
-        return false
-    end
-    top.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            if isControlTarget(input.Target) then return end
-            dragging = true
-            dragStartCursor = Vector2.new(input.Position.X, input.Position.Y)
-            dragStartTopLeft = currentTopLeft(window)
-        end
+        dragging = true
+        dragStartCursor = pt
+        dragStartTopLeft = currentTopLeft(window)
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local cur = Vector2.new(input.Position.X, input.Position.Y)
+        local d = cur - dragStartCursor
+        local vp = getViewport()
+        local sz = window.AbsoluteSize
+        local p = clampOffset(dragStartTopLeft.X + d.X, dragStartTopLeft.Y + d.Y, sz.X, sz.Y, vp, 8)
+        window.Position = UDim2.fromOffset(p.X, p.Y)
     end)
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local cur = Vector2.new(input.Position.X, input.Position.Y)
-            local d = cur - dragStartCursor
-            local vp = getViewport()
-            local sz = window.AbsoluteSize
-            local p = clampOffset(dragStartTopLeft.X + d.X, dragStartTopLeft.Y + d.Y, sz.X, sz.Y, vp, 8)
-            window.Position = UDim2.fromOffset(p.X, p.Y)
         end
     end)
 
@@ -1128,7 +1143,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.6",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.7",
         Font = T.Mono, TextSize = 10, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1624,15 +1639,6 @@ local function buildMain()
         end
     end
 
-    local function scrollMovToBottom()
-        task.delay(0.05, function()
-            if pageMov and pageMov.Parent then
-                local maxY = math.max(0, pageMov.AbsoluteCanvasSize.Y - pageMov.AbsoluteSize.Y)
-                tweenCanvas(pageMov, maxY, 0.25)
-            end
-        end)
-    end
-
     tpOpenBtn.MouseButton1Click:Connect(function()
         tpPanelOpen = not tpPanelOpen
         if tpPanelOpen then
@@ -1641,8 +1647,12 @@ local function buildMain()
             local h = computeTpHeight()
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
             TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
+            -- v2.7: scroll suave (Sine InOut, 0.55s)
             task.delay(0.35, function()
-                scrollMovToBottom()
+                if pageMov and pageMov.Parent then
+                    local maxY = math.max(0, pageMov.AbsoluteCanvasSize.Y - pageMov.AbsoluteSize.Y)
+                    tweenCanvas(pageMov, maxY, 0.55)
+                end
             end)
         else
             tpOpenBtn.Text = "Abrir Teleporte"
