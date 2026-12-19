@@ -1,6 +1,6 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.2 — Padronização e harmonia final
+-- MOON HUB v2.3 — Ajustes finais de layout
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
 -- Backend 3: Fling — intocado (será refeito com bloco original)
@@ -811,7 +811,7 @@ local function runBackend4()
     }
 end
 
--- [10] Splash — tempo de volta ao que funcionava com a música (~3.2s)
+-- [10] Splash — ~3.05s com fade sincronizado à música
 local function runSplash(onDone)
     local gui = mk("ScreenGui", {
         Name = "MOON_Splash", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -896,10 +896,10 @@ local function runSplash(onDone)
 
     task.spawn(function()
         local steps = {
-            { "Iniciando...", 0.70 },
-            { "Preparando...", 0.80 },
-            { "Verificando...", 0.80 },
-            { "Pronto", 0.70 },
+            { "Iniciando...", 0.65 },
+            { "Preparando...", 0.75 },
+            { "Verificando...", 0.75 },
+            { "Pronto", 0.65 },
         }
         local lines = {}
         for i, step in ipairs(steps) do
@@ -929,7 +929,7 @@ local function runSplash(onDone)
     end)
 end
 
--- [11] UI Principal — MOON HUB v2.2
+-- [11] UI Principal — MOON HUB v2.3
 local function buildMain()
     local gui = mk("ScreenGui", {
         Name = "MOON_HUB", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -1042,7 +1042,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.2",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.3",
         Font = T.Mono, TextSize = 9, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1381,7 +1381,7 @@ local function buildMain()
     makeToggle(pageMov, "Inf Jump", "pulo infinito", function() return State.InfJump end, function(v)
         State.InfJump = v; if b1.setInfJump then b1.setInfJump(v) end
     end, 8)
-    makeToggle(pageMov, "Fling", "arremessa ao encostar em alguém", function() return State.Fling end, function(v)
+    makeToggle(pageMov, "Fling", "empurra quem encostar", function() return State.Fling end, function(v)
         State.Fling = v; if b3.setFling then b3.setFling(v) end
     end, 9)
 
@@ -1389,6 +1389,7 @@ local function buildMain()
     addSection(pageMov, "TELEPORTE", 10)
 
     local tpPanelOpen = false
+    local TP_MAX_HEIGHT = 248
     local tpPanelContainer = mk("Frame", {
         Size = UDim2.new(1, -4, 0, 0), BackgroundTransparency = 1,
         LayoutOrder = 11, ClipsDescendants = true, Parent = pageMov,
@@ -1413,13 +1414,13 @@ local function buildMain()
     end)
 
     local tpList = mk("ScrollingFrame", {
-        Size = UDim2.new(1, -4, 0, 232), BackgroundTransparency = 1,
+        Size = UDim2.new(1, -4, 0, 0), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 2,
         ScrollBarImageColor3 = T.Border, CanvasSize = UDim2.new(0, 0, 0, 0),
         ScrollingEnabled = true, ClipsDescendants = true, Parent = tpPanelContainer,
     })
     mk("UIPadding", {
-        PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+        PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
         PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
         Parent = tpList,
     })
@@ -1430,6 +1431,13 @@ local function buildMain()
     })
 
     local tpRows = {}
+    local function computeTpHeight()
+        local n = 0
+        for _ in pairs(tpRows) do n += 1 end
+        local content = n * 50 + math.max(0, n - 1) * 8 + 16
+        return math.min(content, TP_MAX_HEIGHT)
+    end
+
     local function refreshTPList()
         for name, row in pairs(tpRows) do
             local p = Players:FindFirstChild(name)
@@ -1446,7 +1454,7 @@ local function buildMain()
                 local row = tpRows[player.Name]
                 if not row then
                     row = mk("Frame", {
-                        Size = UDim2.new(1, -20, 0, 50),
+                        Size = UDim2.new(1, 0, 0, 50),
                         BackgroundColor3 = T.Surface, BorderSizePixel = 0,
                         LayoutOrder = order, Parent = tpList,
                     })
@@ -1499,7 +1507,12 @@ local function buildMain()
             end
         end
 
-        tpList.CanvasSize = UDim2.new(0, 0, 0, order * 58 + 16)
+        tpList.CanvasSize = UDim2.new(0, 0, 0, order * 50 + math.max(0, order - 1) * 8 + 16)
+        if tpPanelOpen then
+            local h = computeTpHeight()
+            TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
+            TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
+        end
     end
 
     tpOpenBtn.MouseButton1Click:Connect(function()
@@ -1507,12 +1520,14 @@ local function buildMain()
         if tpPanelOpen then
             refreshTPList()
             tpOpenBtn.Text = "Fechar Teleporte"
+            local h = computeTpHeight()
+            TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
+            TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
         else
             tpOpenBtn.Text = "Abrir Teleporte"
+            TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, 0) }):Play()
+            TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, 0) }):Play()
         end
-        TweenService:Create(tpPanelContainer, TSmooth, {
-            Size = tpPanelOpen and UDim2.new(1, -4, 0, 240) or UDim2.new(1, -4, 0, 0),
-        }):Play()
     end)
 
     Players.PlayerAdded:Connect(function()
@@ -1554,16 +1569,16 @@ local function buildMain()
 
     -- ===== ABA PERSONAGEM =====
     addSection(pagePerso, "PROTEÇÕES", 1)
-    makeToggle(pagePerso, "Remove FallDamage", "sem dano de queda", function() return State.RmvFallDamage end, function(v)
+    makeToggle(pagePerso, "Remove FallDamage", "sem dano ao cair", function() return State.RmvFallDamage end, function(v)
         State.RmvFallDamage = v; if b1.setRmvFallDamage then b1.setRmvFallDamage(v) end
     end, 2)
-    makeToggle(pagePerso, "Remove HitCooldown", "sem recarga de golpe", function() return State.RmvHitCooldown end, function(v)
+    makeToggle(pagePerso, "Remove HitCooldown", "sem pausa entre golpes", function() return State.RmvHitCooldown end, function(v)
         State.RmvHitCooldown = v; if b1.setRmvHitCooldown then b1.setRmvHitCooldown(v) end
     end, 3)
-    makeButton(pagePerso, "Inf Stamina", "define stamina ao máximo", function()
+    makeButton(pagePerso, "Inf Stamina", "energia ao máximo", function()
         if b1.infStamina then b1.infStamina() end
     end, 4)
-    makeButton(pagePerso, "Inf Inventory", "aumenta o limite do inventário", function()
+    makeButton(pagePerso, "Inf Inventory", "aumenta o limite da mochila", function()
         if b1.infInventory then b1.infInventory() end
     end, 5)
 
