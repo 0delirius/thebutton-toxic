@@ -1,6 +1,6 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.7 — Drag confiável + scroll suave do TP
+-- MOON HUB v2.8 — Repaginada visual + correções de drag/FAB/minimizar
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
 -- Backend 3: Fling — intocado
@@ -49,17 +49,17 @@ local function protectGui(gui)
 end
 
 -- ==========================================================
--- TEMA MOON
+-- TEMA MOON v2.8
 -- ==========================================================
 local T = {
-    Bg        = Color3.fromRGB(11, 11, 15),
-    Surface   = Color3.fromRGB(19, 19, 25),
-    Surface2  = Color3.fromRGB(25, 25, 33),
-    Hover     = Color3.fromRGB(31, 31, 40),
-    Border    = Color3.fromRGB(40, 40, 52),
+    Bg        = Color3.fromRGB(10, 10, 14),
+    Surface   = Color3.fromRGB(18, 18, 24),
+    Surface2  = Color3.fromRGB(24, 24, 32),
+    Hover     = Color3.fromRGB(30, 30, 40),
+    Border    = Color3.fromRGB(36, 36, 48),
     Text      = Color3.fromRGB(240, 240, 246),
-    Muted     = Color3.fromRGB(138, 138, 154),
-    Accent    = Color3.fromRGB(110, 142, 214),
+    Muted     = Color3.fromRGB(136, 136, 152),
+    Accent    = Color3.fromRGB(100, 138, 214),
     Ok        = Color3.fromRGB(63, 185, 80),
     Warn      = Color3.fromRGB(210, 153, 34),
     Err       = Color3.fromRGB(248, 81, 73),
@@ -67,10 +67,11 @@ local T = {
     Mono      = Enum.Font.Code,
     UI        = Enum.Font.GothamMedium,
 }
-local TFast   = TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local TSmooth = TweenInfo.new(0.24, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-local TSlide  = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local TFast   = TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local TSmooth = TweenInfo.new(0.20, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+local TSlide  = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TPulse  = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local TMin    = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local BASE_W, BASE_H = 780, 500
 local MIN_H = 44
@@ -109,6 +110,11 @@ local function applyResponsive(root)
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(update) end
 end
 
+local function getScale(win: Frame): number
+    local sc = win:FindFirstChildOfClass("UIScale")
+    return (sc and sc.Scale) or 1
+end
+
 local function clampOffset(x: number, y: number, w: number, h: number, vp: Vector2, margin: number): Vector2
     margin = margin or 8
     local minX, minY = margin, margin
@@ -135,7 +141,7 @@ local function tweenCanvasSmooth(scrollFrame: ScrollingFrame, targetY: number, d
         local t0 = os.clock()
         while os.clock() - t0 < duration do
             local a = (os.clock() - t0) / duration
-            local eased = 0.5 - 0.5 * math.cos(math.pi * a) -- Sine InOut
+            local eased = 0.5 - 0.5 * math.cos(math.pi * a)
             scrollFrame.CanvasPosition = start:Lerp(goal, eased)
             RunService.Heartbeat:Wait()
         end
@@ -991,7 +997,7 @@ local function runSplash(onDone)
 end
 
 -- ==========================================================
--- UI PRINCIPAL — MOON HUB v2.7
+-- UI PRINCIPAL — MOON HUB v2.8
 -- ==========================================================
 local function buildMain()
     local gui = mk("ScreenGui", {
@@ -1011,7 +1017,6 @@ local function buildMain()
     corner(fab, 24); stroke(fab, T.Moon, 1, 0.2)
     buildMoonIcon(fab, 20, T.Moon, true)
 
-    -- Drag do FAB: InputBegan global + hit test no retângulo do FAB
     local fabDragging = false
     local fabStartCursor = Vector2.zero
     local fabStartTopLeft = Vector2.zero
@@ -1054,7 +1059,7 @@ local function buildMain()
     corner(window, 10); stroke(window, T.Border, 1)
     applyResponsive(window)
 
-    -- Posição inicial centralizada depois de o UIScale aplicar
+    -- Posição inicial centralizada
     task.defer(function()
         task.wait(0.05)
         local vp = getViewport()
@@ -1089,10 +1094,10 @@ local function buildMain()
     -- ===== TOPBAR =====
     local top = mk("Frame", { Size = UDim2.new(1, 0, 0, MIN_H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = window })
 
-    -- Drag do painel: InputBegan global + hit test no retângulo da topbar
     local dragging = false
     local dragStartCursor = Vector2.zero
     local dragStartTopLeft = Vector2.zero
+    local dragStartScale = 1
 
     UserInputService.InputBegan:Connect(function(input, processed)
         if processed then return end
@@ -1101,7 +1106,6 @@ local function buildMain()
         local tpos = Vector2.new(top.AbsolutePosition.X, top.AbsolutePosition.Y)
         local tsz  = Vector2.new(top.AbsoluteSize.X, top.AbsoluteSize.Y)
         if not isInside(tpos, tsz, pt) then return end
-        -- ignora a área dos botões − e × (últimos 130px à direita)
         local ctrlRight = tpos.X + tsz.X
         if pt.X > ctrlRight - 130 and pt.Y > tpos.Y + 4 and pt.Y < tpos.Y + tsz.Y - 4 then
             return
@@ -1109,15 +1113,17 @@ local function buildMain()
         dragging = true
         dragStartCursor = pt
         dragStartTopLeft = currentTopLeft(window)
+        dragStartScale = getScale(window)
     end)
     UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
         local cur = Vector2.new(input.Position.X, input.Position.Y)
-        local d = cur - dragStartCursor
+        local dScreen = cur - dragStartCursor
+        local dLayout = dScreen / dragStartScale
         local vp = getViewport()
         local sz = window.AbsoluteSize
-        local p = clampOffset(dragStartTopLeft.X + d.X, dragStartTopLeft.Y + d.Y, sz.X, sz.Y, vp, 8)
+        local p = clampOffset(dragStartTopLeft.X + dLayout.X, dragStartTopLeft.Y + dLayout.Y, sz.X, sz.Y, vp, 8)
         window.Position = UDim2.fromOffset(p.X, p.Y)
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -1143,7 +1149,7 @@ local function buildMain()
     })
     corner(badge, 4)
     mk("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.7",
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "v2.8",
         Font = T.Mono, TextSize = 10, TextColor3 = T.Muted, Parent = badge,
     })
 
@@ -1165,18 +1171,22 @@ local function buildMain()
         return b
     end
 
+    -- Guarda posição antes de minimizar para restaurar
+    local savedPosBeforeMin = nil
     local minimized = false
     ctrl("−", -86, function()
         minimized = not minimized
         local vp = getViewport()
         if minimized then
+            savedPosBeforeMin = window.Position
             for _, ch in ipairs(window:GetChildren()) do
                 if ch:IsA("Frame") and ch ~= top then
                     ch.Visible = false
                 end
             end
-            window.Size = UDim2.fromOffset(BASE_W, MIN_H)
-            task.defer(function()
+            -- anima o size encolhendo (de baixo p/ cima)
+            TweenService:Create(window, TMin, { Size = UDim2.fromOffset(BASE_W, MIN_H) }):Play()
+            task.delay(0.18, function()
                 local sz = window.AbsoluteSize
                 local p = clampOffset(window.Position.X.Offset, window.Position.Y.Offset, sz.X, sz.Y, vp, 8)
                 window.Position = UDim2.fromOffset(p.X, p.Y)
@@ -1189,9 +1199,13 @@ local function buildMain()
                 end
             end
             task.defer(function()
+                if savedPosBeforeMin then
+                    window.Position = savedPosBeforeMin
+                    savedPosBeforeMin = nil
+                end
                 local sz = window.AbsoluteSize
-                local center = clampOffset((vp.X - sz.X) / 2, (vp.Y - sz.Y) / 2, sz.X, sz.Y, vp, 8)
-                window.Position = UDim2.fromOffset(center.X, center.Y)
+                local p = clampOffset(window.Position.X.Offset, window.Position.Y.Offset, sz.X, sz.Y, vp, 8)
+                window.Position = UDim2.fromOffset(p.X, p.Y)
             end)
         end
     end)
@@ -1204,7 +1218,7 @@ local function buildMain()
     mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, 0),
         BackgroundColor3 = T.Border, BorderSizePixel = 0, Parent = top })
 
-    -- Clamp no resize de viewport
+    -- Clamp no resize
     local cam = workspace.CurrentCamera
     if cam then
         cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
@@ -1317,19 +1331,19 @@ local function buildMain()
 
     local function makeToggle(page, title, desc, getter, setter, order)
         local row = mk("Frame", {
-            Size = UDim2.new(1, -4, 0, 64),
+            Size = UDim2.new(1, -4, 0, 66),
             BackgroundColor3 = T.Surface, BorderSizePixel = 0,
             LayoutOrder = order, Parent = page,
         })
-        corner(row, 7); stroke(row, T.Border, 1)
+        corner(row, 8); stroke(row, T.Border, 1)
         mk("TextLabel", {
-            Size = UDim2.new(1, -92, 0, 18), Position = UDim2.new(0, 16, 0, 12),
+            Size = UDim2.new(1, -94, 0, 18), Position = UDim2.new(0, 18, 0, 12),
             BackgroundTransparency = 1, Text = title, Font = T.UI, TextSize = 15,
             TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
         })
         if desc and desc ~= "" then
             mk("TextLabel", {
-                Size = UDim2.new(1, -92, 0, 14), Position = UDim2.new(0, 16, 0, 36),
+                Size = UDim2.new(1, -94, 0, 14), Position = UDim2.new(0, 18, 0, 38),
                 BackgroundTransparency = 1, Text = desc, Font = T.Mono, TextSize = 12,
                 TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
             })
@@ -1362,25 +1376,25 @@ local function buildMain()
 
     local function makeButton(page, title, desc, cb, order)
         local row = mk("Frame", {
-            Size = UDim2.new(1, -4, 0, 60),
+            Size = UDim2.new(1, -4, 0, 62),
             BackgroundColor3 = T.Surface, BorderSizePixel = 0,
             LayoutOrder = order, Parent = page,
         })
-        corner(row, 7); stroke(row, T.Border, 1)
+        corner(row, 8); stroke(row, T.Border, 1)
         mk("TextLabel", {
-            Size = UDim2.new(1, -92, 0, 18), Position = UDim2.new(0, 16, 0, 10),
+            Size = UDim2.new(1, -94, 0, 18), Position = UDim2.new(0, 18, 0, 10),
             BackgroundTransparency = 1, Text = title, Font = T.UI, TextSize = 15,
             TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
         })
         if desc and desc ~= "" then
             mk("TextLabel", {
-                Size = UDim2.new(1, -92, 0, 14), Position = UDim2.new(0, 16, 0, 34),
+                Size = UDim2.new(1, -94, 0, 14), Position = UDim2.new(0, 18, 0, 36),
                 BackgroundTransparency = 1, Text = desc, Font = T.Mono, TextSize = 12,
                 TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
             })
         end
         local btn = mk("TextButton", {
-            Size = UDim2.fromOffset(62, 28), Position = UDim2.new(1, -74, 0.5, -14),
+            Size = UDim2.fromOffset(66, 28), Position = UDim2.new(1, -78, 0.5, -14),
             BackgroundColor3 = T.Accent, Text = "AÇÃO", Font = T.Mono, TextSize = 12,
             TextColor3 = T.Bg, AutoButtonColor = false, Parent = row,
         })
@@ -1402,17 +1416,17 @@ local function buildMain()
     addSection(pageMov, "VOO", 1)
 
     local flyRow = mk("Frame", {
-        Size = UDim2.new(1, -4, 0, 64), BackgroundColor3 = T.Surface,
+        Size = UDim2.new(1, -4, 0, 66), BackgroundColor3 = T.Surface,
         BorderSizePixel = 0, LayoutOrder = 2, Parent = pageMov,
     })
-    corner(flyRow, 7); stroke(flyRow, T.Border, 1)
+    corner(flyRow, 8); stroke(flyRow, T.Border, 1)
     mk("TextLabel", {
-        Size = UDim2.new(1, -92, 0, 18), Position = UDim2.new(0, 16, 0, 12),
+        Size = UDim2.new(1, -94, 0, 18), Position = UDim2.new(0, 18, 0, 12),
         BackgroundTransparency = 1, Text = "Fly", Font = T.UI, TextSize = 15,
         TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = flyRow,
     })
     mk("TextLabel", {
-        Size = UDim2.new(1, -92, 0, 14), Position = UDim2.new(0, 16, 0, 36),
+        Size = UDim2.new(1, -94, 0, 14), Position = UDim2.new(0, 18, 0, 38),
         BackgroundTransparency = 1, Text = "voa pelo mapa usando o controle de movimento", Font = T.Mono, TextSize = 12,
         TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = flyRow,
     })
@@ -1468,28 +1482,28 @@ local function buildMain()
         if flySpeedLabel then flySpeedLabel.Text = tostring(State.FlySpeed) end
     end
     local spdRow = mk("Frame", {
-        Size = UDim2.new(1, -4, 0, 54), BackgroundColor3 = T.Surface,
+        Size = UDim2.new(1, -4, 0, 56), BackgroundColor3 = T.Surface,
         BorderSizePixel = 0, LayoutOrder = 4, Parent = pageMov,
     })
-    corner(spdRow, 7); stroke(spdRow, T.Border, 1)
+    corner(spdRow, 8); stroke(spdRow, T.Border, 1)
     mk("TextLabel", {
-        Size = UDim2.new(0, 140, 1, 0), Position = UDim2.new(0, 16, 0, 0),
+        Size = UDim2.new(0, 140, 1, 0), Position = UDim2.new(0, 18, 0, 0),
         BackgroundTransparency = 1, Text = "Fly Speed", Font = T.UI, TextSize = 14,
         TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = spdRow,
     })
     local minusBtn = mk("TextButton", {
-        Size = UDim2.fromOffset(34, 32), Position = UDim2.new(1, -138, 0.5, -16),
+        Size = UDim2.fromOffset(34, 32), Position = UDim2.new(1, -140, 0.5, -16),
         BackgroundColor3 = T.Bg, Text = "−", Font = T.UI, TextSize = 16,
         TextColor3 = T.Text, AutoButtonColor = false, Parent = spdRow,
     })
     corner(minusBtn, 5); stroke(minusBtn, T.Border, 1)
     flySpeedLabel = mk("TextLabel", {
-        Size = UDim2.fromOffset(48, 32), Position = UDim2.new(1, -102, 0.5, -16),
+        Size = UDim2.fromOffset(48, 32), Position = UDim2.new(1, -104, 0.5, -16),
         BackgroundTransparency = 1, Text = tostring(State.FlySpeed), Font = T.Mono,
         TextSize = 15, TextColor3 = T.Text, Parent = spdRow,
     })
     local plusBtn = mk("TextButton", {
-        Size = UDim2.fromOffset(34, 32), Position = UDim2.new(1, -52, 0.5, -16),
+        Size = UDim2.fromOffset(34, 32), Position = UDim2.new(1, -54, 0.5, -16),
         BackgroundColor3 = T.Bg, Text = "+", Font = T.UI, TextSize = 16,
         TextColor3 = T.Text, AutoButtonColor = false, Parent = spdRow,
     })
@@ -1515,7 +1529,7 @@ local function buildMain()
     addSection(pageMov, "TELEPORTE", 10)
 
     local tpPanelOpen = false
-    local TP_MAX_HEIGHT = 248
+    local TP_MAX_HEIGHT = 252
     local tpPanelContainer = mk("Frame", {
         Size = UDim2.new(1, -4, 0, 0), BackgroundTransparency = 1,
         LayoutOrder = 11, ClipsDescendants = true, Parent = pageMov,
@@ -1560,7 +1574,7 @@ local function buildMain()
     local function computeTpHeight()
         local n = 0
         for _ in pairs(tpRows) do n += 1 end
-        local content = n * 56 + math.max(0, n - 1) * 8 + 16
+        local content = n * 58 + math.max(0, n - 1) * 8 + 16
         return math.min(content, TP_MAX_HEIGHT)
     end
 
@@ -1580,26 +1594,26 @@ local function buildMain()
                 local row = tpRows[player.Name]
                 if not row then
                     row = mk("Frame", {
-                        Size = UDim2.new(1, 0, 0, 56),
+                        Size = UDim2.new(1, 0, 0, 58),
                         BackgroundColor3 = T.Surface, BorderSizePixel = 0,
                         LayoutOrder = order, Parent = tpList,
                     })
-                    corner(row, 7); stroke(row, T.Border, 1)
+                    corner(row, 8); stroke(row, T.Border, 1)
                     mk("TextLabel", {
-                        Size = UDim2.new(1, -108, 0, 18), Position = UDim2.new(0, 16, 0, 10),
+                        Size = UDim2.new(1, -112, 0, 18), Position = UDim2.new(0, 16, 0, 10),
                         BackgroundTransparency = 1, Text = player.Name,
                         Font = T.UI, TextSize = 14, TextColor3 = T.Text,
                         TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
                     })
                     mk("TextLabel", {
-                        Size = UDim2.new(1, -108, 0, 14), Position = UDim2.new(0, 16, 0, 32),
+                        Size = UDim2.new(1, -112, 0, 14), Position = UDim2.new(0, 16, 0, 34),
                         BackgroundTransparency = 1, Text = "vida: --",
                         Font = T.Mono, TextSize = 11,
                         TextColor3 = T.Muted,
                         TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
                     })
                     local btn = mk("TextButton", {
-                        Size = UDim2.fromOffset(68, 28), Position = UDim2.new(1, -78, 0.5, -14),
+                        Size = UDim2.fromOffset(72, 28), Position = UDim2.new(1, -82, 0.5, -14),
                         BackgroundColor3 = T.Accent,
                         Text = "Ir", Font = T.Mono, TextSize = 12,
                         TextColor3 = T.Bg, AutoButtonColor = false, Parent = row,
@@ -1633,7 +1647,7 @@ local function buildMain()
             end
         end
 
-        tpList.CanvasSize = UDim2.new(0, 0, 0, order * 56 + math.max(0, order - 1) * 8 + 16)
+        tpList.CanvasSize = UDim2.new(0, 0, 0, order * 58 + math.max(0, order - 1) * 8 + 16)
         if tpPanelOpen then
             local h = computeTpHeight()
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
@@ -1649,10 +1663,10 @@ local function buildMain()
             local h = computeTpHeight()
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
             TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
-            task.delay(0.35, function()
+            task.delay(0.08, function()
                 if pageMov and pageMov.Parent then
                     local maxY = math.max(0, pageMov.AbsoluteCanvasSize.Y - pageMov.AbsoluteSize.Y)
-                    tweenCanvasSmooth(pageMov, maxY, 0.55)
+                    tweenCanvasSmooth(pageMov, maxY, 0.35)
                 end
             end)
         else
@@ -1730,13 +1744,13 @@ local function buildMain()
     })
     mk("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = T.Border, BorderSizePixel = 0, Parent = footer })
     local dot = mk("Frame", {
-        Size = UDim2.fromOffset(7, 7), Position = UDim2.new(0, 14, 0.5, -3.5),
+        Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 14, 0.5, -4),
         BackgroundColor3 = T.Ok, BorderSizePixel = 0, Parent = footer,
     })
-    corner(dot, 3.5)
+    corner(dot, 4)
     task.spawn(function()
         while dot.Parent do
-            TweenService:Create(dot, TPulse, { BackgroundTransparency = 0.6 }):Play()
+            TweenService:Create(dot, TPulse, { BackgroundTransparency = 0.55 }):Play()
             task.wait(1.2)
             if not dot.Parent then break end
             TweenService:Create(dot, TPulse, { BackgroundTransparency = 0 }):Play()
@@ -1745,8 +1759,8 @@ local function buildMain()
     end)
 
     mk("TextLabel", {
-        Size = UDim2.new(0, 170, 1, 0), Position = UDim2.new(0, 26, 0, 0),
-        BackgroundTransparency = 1, Text = "MOON ONLINE", Font = T.Mono, TextSize = 13,
+        Size = UDim2.new(0, 170, 1, 0), Position = UDim2.new(0, 28, 0, 0),
+        BackgroundTransparency = 1, Text = "MOON ONLINE", Font = T.Mono, TextSize = 12,
         TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Left, Parent = footer,
     })
     local metrics = mk("TextLabel", {
