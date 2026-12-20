@@ -1,6 +1,6 @@
 --!nonstrict
 -- ==========================================================
--- MOON HUB v2.7 — Drag estável + scroll suave do TP
+-- MOON HUB v2.7 — Drag confiável + scroll suave do TP
 -- Backend 1: The Button (baconhackoff) — 100% preservado
 -- Backend 2: FLY GUI V3 (Xneo) — 100% preservado
 -- Backend 3: Fling — intocado
@@ -109,7 +109,6 @@ local function applyResponsive(root)
     if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(update) end
 end
 
--- Clamp em pixels absolutos (canto superior esquerdo = 0,0)
 local function clampOffset(x: number, y: number, w: number, h: number, vp: Vector2, margin: number): Vector2
     margin = margin or 8
     local minX, minY = margin, margin
@@ -129,7 +128,7 @@ local function isInside(rectPos: Vector2, rectSize: Vector2, point: Vector2)
        and point.Y >= rectPos.Y and point.Y <= rectPos.Y + rectSize.Y
 end
 
-local function tweenCanvas(scrollFrame: ScrollingFrame, targetY: number, duration: number)
+local function tweenCanvasSmooth(scrollFrame: ScrollingFrame, targetY: number, duration: number)
     task.spawn(function()
         local start = scrollFrame.CanvasPosition
         local goal = Vector2.new(start.X, targetY)
@@ -1001,7 +1000,7 @@ local function buildMain()
     })
     protectGui(gui)
 
-    -- FAB
+    -- ===== FAB =====
     local fab = mk("TextButton", {
         Name = "MOON_FAB", Size = UDim2.fromOffset(48, 48),
         Position = UDim2.fromOffset(18, 88),
@@ -1012,7 +1011,7 @@ local function buildMain()
     corner(fab, 24); stroke(fab, T.Moon, 1, 0.2)
     buildMoonIcon(fab, 20, T.Moon, true)
 
-    -- ===== DRAG DO FAB (v2.7 — corrigido) =====
+    -- Drag do FAB: InputBegan global + hit test no retângulo do FAB
     local fabDragging = false
     local fabStartCursor = Vector2.zero
     local fabStartTopLeft = Vector2.zero
@@ -1044,7 +1043,7 @@ local function buildMain()
         end
     end)
 
-    -- Janela: Position em pixels absolutos (canto superior esquerdo)
+    -- ===== JANELA =====
     local window = mk("Frame", {
         Size = UDim2.fromOffset(BASE_W, BASE_H),
         AnchorPoint = Vector2.new(0, 0),
@@ -1055,7 +1054,7 @@ local function buildMain()
     corner(window, 10); stroke(window, T.Border, 1)
     applyResponsive(window)
 
-    -- Centralizada em pixels absolutos (espera 0.05s para medir AbsoluteSize real)
+    -- Posição inicial centralizada depois de o UIScale aplicar
     task.defer(function()
         task.wait(0.05)
         local vp = getViewport()
@@ -1087,10 +1086,10 @@ local function buildMain()
         }):Play()
     end)
 
-    -- Topbar
+    -- ===== TOPBAR =====
     local top = mk("Frame", { Size = UDim2.new(1, 0, 0, MIN_H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = window })
 
-    -- ===== DRAG DO PAINEL (v2.7 — corrigido) =====
+    -- Drag do painel: InputBegan global + hit test no retângulo da topbar
     local dragging = false
     local dragStartCursor = Vector2.zero
     local dragStartTopLeft = Vector2.zero
@@ -1102,6 +1101,7 @@ local function buildMain()
         local tpos = Vector2.new(top.AbsolutePosition.X, top.AbsolutePosition.Y)
         local tsz  = Vector2.new(top.AbsoluteSize.X, top.AbsoluteSize.Y)
         if not isInside(tpos, tsz, pt) then return end
+        -- ignora a área dos botões − e × (últimos 130px à direita)
         local ctrlRight = tpos.X + tsz.X
         if pt.X > ctrlRight - 130 and pt.Y > tpos.Y + 4 and pt.Y < tpos.Y + tsz.Y - 4 then
             return
@@ -1204,6 +1204,7 @@ local function buildMain()
     mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, 0),
         BackgroundColor3 = T.Border, BorderSizePixel = 0, Parent = top })
 
+    -- Clamp no resize de viewport
     local cam = workspace.CurrentCamera
     if cam then
         cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
@@ -1216,7 +1217,7 @@ local function buildMain()
         end)
     end
 
-    -- Sidebar
+    -- ===== SIDEBAR =====
     local side = mk("Frame", {
         Size = UDim2.new(0, 148, 1, -74), Position = UDim2.new(0, 0, 0, MIN_H),
         BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = window,
@@ -1230,6 +1231,7 @@ local function buildMain()
     })
     corner(activeLine, 1)
 
+    -- ===== CONTENT =====
     local content = mk("Frame", {
         Size = UDim2.new(1, -149, 1, -75), Position = UDim2.new(0, 149, 0, MIN_H),
         BackgroundTransparency = 1, Parent = window,
@@ -1647,11 +1649,10 @@ local function buildMain()
             local h = computeTpHeight()
             TweenService:Create(tpPanelContainer, TSmooth, { Size = UDim2.new(1, -4, 0, h) }):Play()
             TweenService:Create(tpList, TSmooth, { Size = UDim2.new(1, -4, 0, math.max(0, h - 16)) }):Play()
-            -- v2.7: scroll suave (Sine InOut, 0.55s)
             task.delay(0.35, function()
                 if pageMov and pageMov.Parent then
                     local maxY = math.max(0, pageMov.AbsoluteCanvasSize.Y - pageMov.AbsoluteSize.Y)
-                    tweenCanvas(pageMov, maxY, 0.55)
+                    tweenCanvasSmooth(pageMov, maxY, 0.55)
                 end
             end)
         else
@@ -1722,7 +1723,7 @@ local function buildMain()
         if b1.safeZone then b1.safeZone() end
     end, 3)
 
-    -- Footer
+    -- ===== FOOTER =====
     local footer = mk("Frame", {
         Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30),
         BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = window,
